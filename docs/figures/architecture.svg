@@ -1,137 +1,312 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 940" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
-  <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker>
-    <style>
-      .box{rx:12;stroke-width:1.6}
-      .t{font-size:16px;font-weight:700;fill:#0f172a}
-      .s{font-size:12.5px;fill:#334155}
-      .h{font-size:13px;font-weight:700;letter-spacing:.08em;fill:#64748b}
-      .ln{stroke:#64748b;stroke-width:1.8;fill:none;marker-end:url(#a)}
-      .dash{stroke:#94a3b8;stroke-width:1.4;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}
-    </style>
-  </defs>
-  <rect width="1400" height="940" fill="#ffffff"/>
-  <text x="40" y="44" font-size="24" font-weight="800" fill="#0f172a">AquaSentinel: ingest → roles → fusion → app → monitoring</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1420" width="2000" height="1420">
+<defs>
+<style>
+@font-face{font-family:"Inter";src:url("file:///Users/mitahi1810/NSU NeuraHack Final/app/static/fonts/inter.woff2") format("woff2");font-weight:300 800}
+@font-face{font-family:"Inter Tight";src:url("file:///Users/mitahi1810/NSU NeuraHack Final/app/static/fonts/inter-tight.woff2") format("woff2");font-weight:500 800}
+text{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif}
+.t{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.01em}
+.s{font-size:12.6px;fill:#334155}
+.m{font-family:ui-monospace,Menlo,monospace;font-size:11.6px;font-weight:600}
+.n{font-size:13px;font-weight:800;fill:#fff}
+.chip{font-size:11px;font-weight:700}
+.lane{font-size:13px;font-weight:800;letter-spacing:.12em;fill:#475569}
+.lsub{font-size:12px;fill:#94a3b8}
+.ar{stroke:#475569;stroke-width:2;fill:none;marker-end:url(#ah)}
+.arh{stroke:#6366f1;stroke-width:2;fill:none;marker-end:url(#ahh)}
+.arf{stroke:#8b5cf6;stroke-width:2.2;fill:none;stroke-dasharray:7 5;marker-end:url(#ahf)}
+.aro{stroke:#94a3b8;stroke-width:1.5;fill:none;stroke-dasharray:3 5;marker-end:url(#aho)}
+</style>
+<filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity=".07"/></filter>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#475569"/></marker>
+<marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6366f1"/></marker>
+<marker id="ahf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8b5cf6"/></marker>
+<marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#94a3b8"/></marker>
+<linearGradient id="hdr" x1="0" x2="1"><stop offset="0" stop-color="#0f172a"/><stop offset=".55" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0e7490"/></linearGradient>
+</defs>
+<rect width="2000" height="1420" fill="#ffffff"/>
+<rect x="0" y="0" width="2000" height="104" fill="url(#hdr)"/>
+<text x="40" y="50" font-family="Inter Tight,Inter,sans-serif" font-size="32" font-weight="800" fill="#fff" letter-spacing="-.02em">AquaSentinel · system architecture</text>
+<text x="40" y="80" font-size="15.5" fill="#cbd5e1">Water-loss and leak prioritization command platform for Dhaka WASA · ingest → 4 intelligence roles → fusion → a person decides → field → learning · CPU-only</text>
 
-  <!-- column headers -->
-  <text class="h" x="40" y="92">SOURCES</text>
-  <text class="h" x="268" y="92">INGEST</text>
-  <text class="h" x="520" y="92">INTELLIGENCE ROLES (isolated)</text>
-  <text class="h" x="878" y="92">FUSION + DECISION</text>
-  <text class="h" x="1150" y="92">OPERATOR</text>
-
-  <!-- sources -->
-  <g>
-    <rect class="box" x="40" y="108" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="134">DMA metrics</text><text class="s" x="54" y="155">night flow · inflow · metered</text>
-    <rect class="box" x="40" y="182" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="208">Pressure telemetry</text><text class="s" x="54" y="229">events · feed status JSON</text>
-    <rect class="box" x="40" y="256" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="282">Work orders</text><text class="s" x="54" y="303">open WOs · closure updates</text>
-    <rect class="box" x="40" y="330" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="356">Citizen reports</text><text class="s" x="54" y="377">Bangla · English · Banglish</text>
-    <rect class="box" x="40" y="404" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="430">Context</text><text class="s" x="54" y="451">DMAs · sites · crews · gazetteer</text>
-    <text class="s" x="40" y="492">via API · CLI · inbox file watcher</text>
-  </g>
-
-  <!-- ingest -->
-  <rect class="box" x="268" y="150" width="210" height="150" fill="#eff6ff" stroke="#3b82f6"/>
-  <text class="t" x="284" y="178">Schema validation</text>
-  <text class="s" x="284" y="200">Data_Pack JSON schemas</text>
-  <text class="s" x="284" y="218">strict UTC · DMA foreign key</text>
-  <text class="s" x="284" y="236">quirks: null, pipe flags,</text>
-  <text class="s" x="284" y="254">flag-only overlays</text>
-  <text class="s" x="284" y="280" fill="#b91c1c">✕ rejects → log + table</text>
-  <rect class="box" x="268" y="316" width="210" height="76" fill="#eff6ff" stroke="#3b82f6"/>
-  <text class="t" x="284" y="344">History generator</text><text class="s" x="284" y="366">35 d/DMA · seeded · labelled</text><text class="s" x="284" y="383">source = generated</text>
-  <rect class="box" x="268" y="410" width="210" height="64" fill="#f8fafc" stroke="#64748b"/>
-  <text class="t" x="284" y="436">SQLite (WAL)</text><text class="s" x="284" y="456">metrics · cases · audit · events</text>
-
-  <!-- roles -->
-  <rect class="box" x="520" y="108" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
-  <text class="t" x="536" y="134">① Temporal / NRW anomaly</text>
-  <text class="s" x="536" y="155">robust 28 d baseline · CUSUM · Theil-Sen</text>
-  <text class="s" x="536" y="173">Isolation Forest · leak / billing / demand attribution</text>
-  <rect class="box" x="520" y="206" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
-  <text class="t" x="536" y="232">② Hydraulic / stress</text>
-  <text class="s" x="536" y="253">pressure vs demand · feed freshness</text>
-  <text class="s" x="536" y="271">WO age / SLA · learned logistic weights</text>
-  <rect class="box" x="520" y="304" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
-  <text class="t" x="536" y="330">③ Citizen reports NLP</text>
-  <text class="s" x="536" y="351">language re-detect · symptoms + negation</text>
-  <text class="s" x="536" y="369">gazetteer → DMA · TF-IDF dedup · echo detection</text>
-  <rect class="box" x="520" y="402" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
-  <text class="t" x="536" y="428">④ Impact ranker</text>
-  <text class="s" x="536" y="449">LightGBM P(loss) · NRW band kL/d</text>
-  <text class="s" x="536" y="467">critical sites 400 m · population · SLA</text>
-
-  <!-- fusion -->
-  <rect class="box" x="878" y="150" width="236" height="250" fill="#fff7ed" stroke="#f97316" stroke-width="2.4"/>
-  <text class="t" x="894" y="180">Fusion policy layer</text>
-  <text class="s" x="894" y="200">versioned: fusion-policy-1.4</text>
-  <text class="s" x="894" y="226">• conflict rules</text>
-  <text class="s" x="894" y="246">  reports↑ + SCADA flat → verify first</text>
-  <text class="s" x="894" y="266">• confidence + caps</text>
-  <text class="s" x="894" y="286">• review_required</text>
-  <text class="s" x="894" y="306">• frozen rank on stale feeds</text>
-  <text class="s" x="894" y="326">• fallback ranker if model down</text>
-  <text class="s" x="894" y="346">• safe next step only</text>
-  <text class="s" x="894" y="372" font-weight="700" fill="#9a3412">→ score · factors · confidence</text>
-  <rect class="box" x="878" y="414" width="112" height="66" fill="#fff7ed" stroke="#f97316"/>
-  <text class="t" x="890" y="440" font-size="14">Crew MILP</text><text class="s" x="890" y="460">proposal only</text>
-  <rect class="box" x="1002" y="414" width="112" height="66" fill="#fff7ed" stroke="#f97316"/>
-  <text class="t" x="1014" y="440" font-size="14">Explainer</text><text class="s" x="1014" y="460">EN + বাংলা</text>
-
-  <!-- operator -->
-  <rect class="box" x="1150" y="150" width="212" height="170" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
-  <text class="t" x="1166" y="178">Operator UI</text>
-  <text class="s" x="1166" y="200">ranked queue + factor bars</text>
-  <text class="s" x="1166" y="220">evidence · alternatives</text>
-  <text class="s" x="1166" y="240">ward map · Bangla alert</text>
-  <text class="s" x="1166" y="260">coordinator · crew lead ·</text>
-  <text class="s" x="1166" y="280">NRW analyst</text>
-  <text class="s" x="1166" y="304" fill="#4338ca" font-weight="700">human approves dispatch</text>
-  <rect class="box" x="1150" y="336" width="212" height="100" fill="#eef2ff" stroke="#6366f1"/>
-  <text class="t" x="1166" y="362">Case workflow</text>
-  <text class="s" x="1166" y="383">assign → ack → act →</text>
-  <text class="s" x="1166" y="401">resolve / escalate / close</text>
-  <text class="s" x="1166" y="421">audit trail · CSV export</text>
-
-  <!-- monitoring band -->
-  <rect class="box" x="40" y="560" width="1322" height="150" fill="#f8fafc" stroke="#cbd5e1"/>
-  <text class="h" x="58" y="590">OBSERVABILITY &amp; DEPLOYMENT</text>
-  <rect class="box" x="58" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="74" y="634">/health · /ready</text><text class="s" x="74" y="656">per-role status, ingest status,</text><text class="s" x="74" y="674">degraded DMAs</text>
-  <rect class="box" x="326" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="342" y="634">/metrics → Prometheus</text><text class="s" x="342" y="656">latency, ingest, roles, fusion,</text><text class="s" x="342" y="674">review queue, case transitions</text>
-  <rect class="box" x="594" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="610" y="634">Grafana dashboard</text><text class="s" x="610" y="656">12 panels, auto-provisioned</text>
-  <rect class="box" x="862" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="878" y="634">JSON logs, PII-redacted</text><text class="s" x="878" y="656">fusion · case · ingest · fault events</text>
-  <rect class="box" x="1130" y="606" width="214" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="1146" y="634">docker compose up</text><text class="s" x="1146" y="656">or k8s (kustomize) · ./run.sh</text>
-
-  <!-- arrows -->
-  <path class="ln" d="M230 139 H250 V200 H266"/>
-  <path class="ln" d="M230 213 H266"/>
-  <path class="ln" d="M230 287 H250 V240 H266"/>
-  <path class="ln" d="M230 361 H250 V260 H266"/>
-  <path class="ln" d="M230 435 H250 V280 H266"/>
-  <path class="ln" d="M373 300 V314"/>
-  <path class="ln" d="M373 392 V408"/>
-  <path class="ln" d="M478 442 H500 V151 H518"/>
-  <path class="ln" d="M500 249 H518"/>
-  <path class="ln" d="M500 347 H518"/>
-  <path class="ln" d="M500 445 H518"/>
-  <path class="ln" d="M840 151 H860 V200 H876"/>
-  <path class="ln" d="M840 249 H876"/>
-  <path class="ln" d="M840 347 H876"/>
-  <path class="ln" d="M840 445 H860 V380 H876"/>
-  <path class="ln" d="M1114 235 H1148"/>
-  <path class="ln" d="M1114 447 H1132 V300 H1148"/>
-  <path class="ln" d="M1256 320 V334"/>
-  <path class="dash" d="M996 400 V558"/>
-  <path class="dash" d="M373 474 V558"/>
-  <path class="dash" d="M1256 436 V558"/>
-
-  <!-- feedback, live, access, privacy -->
-  <rect class="box" x="40" y="740" width="1322" height="170" fill="#faf7ff" stroke="#c4b5fd"/>
-  <text class="h" x="58" y="770">LEARNING LOOP · LIVE · ACCESS · PRIVACY</text>
-  <rect class="box" x="58" y="786" width="380" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="74" y="814">Model ops (system around the prediction)</text><text class="s" x="74" y="836">prediction log with inputs · out-of-range check</text><text class="s" x="74" y="854">challenger trained on crew outcomes · 4-rule gate</text><text class="s" x="74" y="872">a person promotes · one-click rollback · audited</text>
-  <rect class="box" x="454" y="786" width="276" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="470" y="814">Live activity stream</text><text class="s" x="470" y="836">server-sent events /api/stream</text><text class="s" x="470" y="854">reports, readings, case steps, rank</text><text class="s" x="470" y="872">changes pushed to every screen</text>
-  <rect class="box" x="746" y="786" width="290" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="762" y="814">Role-based access</text><text class="s" x="762" y="836">coordinator · NRW analyst · crew lead</text><text class="s" x="762" y="854">enforced by the API (403 + reason)</text><text class="s" x="762" y="872">crew lead: own crew's jobs only</text>
-  <rect class="box" x="1052" y="786" width="292" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="1068" y="814">Privacy by design</text><text class="s" x="1068" y="836">phone/email removed before storage</text><text class="s" x="1068" y="854">no identity fields · synthetic data only</text><text class="s" x="1068" y="872">on-premises: no cloud AI, tiles proxied</text>
-  <text class="s" x="560" y="722" font-size="11.5" font-weight="600">crew outcome from a closed case → training label</text>
-  <path class="dash" d="M1256 712 V728 H446 V838 H441"/>
+<path d="M1430 22 H1474" class="ar"/><text x="1484" y="26" font-size="12.5" fill="#e2e8f0">data flow</text>
+<path d="M1430 41 H1474" class="arh"/><text x="1484" y="45" font-size="12.5" fill="#e2e8f0">human action</text>
+<path d="M1430 60 H1474" class="arf"/><text x="1484" y="64" font-size="12.5" fill="#e2e8f0">learning feedback</text>
+<text x="1640" y="26" font-size="12.5" fill="#e2e8f0">① to ⑦  path of one record</text>
+<text x="1640" y="45" font-size="12.5" fill="#e2e8f0">FastAPI · SQLite WAL · LightGBM</text>
+<text x="1640" y="64" font-size="12.5" fill="#e2e8f0">scipy HiGHS MILP · Leaflet/OSM</text>
+<text x="1640" y="83" font-size="12.5" fill="#e2e8f0">Prometheus · Grafana · Docker/k8s</text>
+<text x="40" y="150" class="lane">1 · SOURCES</text><text x="40" y="170" class="lsub">synthetic Data_Pack + generated</text>
+<text x="330" y="150" class="lane">2 · INGEST GATEWAY</text><text x="330" y="170" class="lsub">validate · redact · store</text>
+<text x="670" y="150" class="lane">3 · INTELLIGENCE ROLES</text><text x="670" y="170" class="lsub">isolated, each can fail alone</text>
+<text x="1110" y="150" class="lane">4 · FUSION + DECISION</text><text x="1110" y="170" class="lsub">readable policy, versioned</text>
+<text x="1520" y="150" class="lane">5 · DELIVERY + PEOPLE</text><text x="1520" y="170" class="lsub">a person approves every trip</text>
+<rect x="40" y="190" width="250" height="116" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" filter="url(#sh)"/>
+<text x="56" y="221" class="t" fill="#0f172a" font-size="15">DMA meter metrics</text>
+<text x="56" y="246" class="s">night flow kL/h · inflow · metered</text>
+<text x="56" y="265" class="s">SCADA / AMR export, daily</text>
+<text x="56" y="288" class="m" fill="#94a3b8">dma_metrics</text>
+<path d="M290 248 H310" class="ar"/>
+<rect x="40" y="318" width="250" height="116" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" filter="url(#sh)"/>
+<text x="56" y="349" class="t" fill="#0f172a" font-size="15">Pressure telemetry</text>
+<text x="56" y="374" class="s">pressure events · sensor heartbeats</text>
+<text x="56" y="393" class="s">status + last_live_at per DMA</text>
+<text x="56" y="416" class="m" fill="#94a3b8">pressure_feed_status</text>
+<path d="M290 376 H310" class="ar"/>
+<rect x="40" y="446" width="250" height="116" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" filter="url(#sh)"/>
+<text x="56" y="477" class="t" fill="#0f172a" font-size="15">Billing batches</text>
+<text x="56" y="502" class="s">cycle-end consumption spikes</text>
+<text x="56" y="521" class="s">artifact: metered ↑, inflow flat</text>
+<text x="56" y="544" class="m" fill="#94a3b8">billing_batch flag</text>
+<path d="M290 504 H310" class="ar"/>
+<rect x="40" y="574" width="250" height="116" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" filter="url(#sh)"/>
+<text x="56" y="605" class="t" fill="#0f172a" font-size="15">Work-order system</text>
+<text x="56" y="630" class="s">open WOs, age, SLA hours</text>
+<text x="56" y="649" class="s">closure updates merged by wo_id</text>
+<text x="56" y="672" class="m" fill="#94a3b8">work_order_update</text>
+<path d="M290 632 H310" class="ar"/>
+<rect x="40" y="702" width="250" height="116" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" filter="url(#sh)"/>
+<text x="56" y="733" class="t" fill="#0f172a" font-size="15">Citizen channels</text>
+<text x="56" y="758" class="s">app · call centre · social · ward booth</text>
+<text x="56" y="777" class="s">Bangla · English · Banglish</text>
+<text x="56" y="800" class="m" fill="#94a3b8">citizen_reports</text>
+<path d="M290 760 H310" class="ar"/>
+<rect x="40" y="830" width="250" height="116" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" filter="url(#sh)"/>
+<text x="56" y="861" class="t" fill="#0f172a" font-size="15">Reference data</text>
+<text x="56" y="886" class="s">DMA master · GeoJSON · critical sites</text>
+<text x="56" y="905" class="s">crews + shifts · landmark gazetteer</text>
+<text x="56" y="928" class="m" fill="#94a3b8">6 entities</text>
+<path d="M290 888 H310" class="ar"/>
+<path d="M310 248 V888" stroke="#475569" stroke-width="2" fill="none"/>
+<path d="M310 262 H328" class="ar"/>
+<text x="40" y="975" font-size="12" fill="#64748b">Entry: REST API · CLI · var/inbox file watcher</text>
+<text x="40" y="993" font-size="12" fill="#64748b">All values synthetic; no real customer PII</text>
+<rect x="330" y="190" width="300" height="120" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="346" y="221" class="t" fill="#1e3a8a" font-size="15">Entry points</text>
+<rect x="594.8" y="204" width="23.2" height="22" rx="11" fill="#dbeafe"/><text x="606.4" y="219" text-anchor="middle" class="chip" fill="#1e3a8a">①</text>
+<text x="346" y="246" class="s">POST /api/ingest/{entity}  (CSV, JSON)</text>
+<text x="346" y="265" class="s">POST /api/ingest-json/{kind}</text>
+<text x="346" y="284" class="s">python -m app.cli ingest · inbox watcher</text>
+<rect x="330" y="326" width="300" height="196" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="346" y="357" class="t" fill="#1e3a8a" font-size="15">Schema validation</text>
+<text x="346" y="382" class="s">JSON Schema 2020-12 per entity</text>
+<text x="346" y="401" class="s">strict UTC · DMA foreign key · 5 MB cap</text>
+<text x="346" y="420" class="s">quirks: &#x27;null&#x27; strings, pipe flags,</text>
+<text x="346" y="439" class="s">flag-only overlays, mislabelled language</text>
+<text x="346" y="458" class="s">bad rows rejected with a reason,</text>
+<text x="346" y="477" class="s">good rows in the same file still load</text>
+<text x="346" y="500" class="m" fill="#3b82f6">→ ingest_rejects (6/6 caught)</text>
+<rect x="330" y="538" width="300" height="104" rx="14" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6" filter="url(#sh)"/>
+<text x="346" y="569" class="t" fill="#7f1d1d" font-size="15">PII redaction at the door</text>
+<text x="346" y="594" class="s">BD phone (Latin + Bangla digits), email</text>
+<text x="346" y="613" class="s">→ [PHONE] / [EMAIL] before storage</text>
+<text x="346" y="636" class="m" fill="#ef4444">regex · also on every log line</text>
+<rect x="330" y="658" width="300" height="102" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="346" y="689" class="t" fill="#1e3a8a" font-size="15">History generator</text>
+<text x="346" y="714" class="s">35 days × 8 DMAs, seed 2026</text>
+<text x="346" y="733" class="s">weekday factors · AR(1) noise</text>
+<text x="346" y="756" class="m" fill="#3b82f6">source = &#x27;generated&#x27; (280 rows)</text>
+<rect x="330" y="776" width="300" height="150" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="346" y="807" class="t" fill="#1e3a8a" font-size="15">SQLite (WAL)</text>
+<text x="346" y="832" class="s">dma_metrics · citizen_reports · work_orders</text>
+<text x="346" y="851" class="s">pressure · sensor_status · cases</text>
+<text x="346" y="870" class="s">audit_log · prediction_log · events</text>
+<text x="346" y="893" class="m" fill="#3b82f6">data_version bumps on every write</text>
+<path d="M480 310 V324" class="ar"/>
+<path d="M480 522 V536" class="ar"/>
+<path d="M480 642 V656" class="ar"/>
+<path d="M480 760 V774" class="ar"/>
+<path d="M630 851 H644 V223 H668" class="ar"/>
+<rect x="670" y="190" width="400" height="66" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" filter="url(#sh)"/>
+<text x="686" y="221" class="t" fill="#064e3b" font-size="15">Consistent snapshot per data_version</text>
+<rect x="1034.8" y="204" width="23.2" height="22" rx="11" fill="#d1fae5"/><text x="1046.4" y="219" text-anchor="middle" class="chip" fill="#064e3b">②</text>
+<text x="686" y="243" class="s">one in-memory view per run · no half-written data</text>
+<rect x="670" y="272" width="400" height="152" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" filter="url(#sh)"/>
+<circle cx="696" cy="298" r="13" fill="#10b981"/><text x="696" y="303" text-anchor="middle" class="n">1</text>
+<text x="718" y="303" class="t" fill="#064e3b" font-size="15">Temporal / NRW anomaly</text>
+<text x="686" y="328" class="s">robust 28-day baseline per DMA (median/MAD)</text>
+<text x="686" y="347" class="s">CUSUM · Theil-Sen trend · Isolation Forest</text>
+<text x="686" y="366" class="s">attribution: leak vs billing vs demand</text>
+<text x="686" y="389" class="m" fill="#10b981">→ uplift %, z-scores, pattern, freshness</text>
+<path d="M1070 348 H1090" class="ar"/>
+<rect x="670" y="438" width="400" height="152" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" filter="url(#sh)"/>
+<circle cx="696" cy="464" r="13" fill="#10b981"/><text x="696" y="469" text-anchor="middle" class="n">2</text>
+<text x="718" y="469" class="t" fill="#064e3b" font-size="15">Hydraulic / stress</text>
+<text x="686" y="494" class="s">pressure vs demand · feed staleness</text>
+<text x="686" y="513" class="s">work-order age vs SLA</text>
+<text x="686" y="532" class="s">learned logistic weights (sim-trained)</text>
+<text x="686" y="555" class="m" fill="#10b981">→ stress score, stale/offline flags</text>
+<path d="M1070 514 H1090" class="ar"/>
+<rect x="670" y="604" width="400" height="152" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" filter="url(#sh)"/>
+<circle cx="696" cy="630" r="13" fill="#10b981"/><text x="696" y="635" text-anchor="middle" class="n">3</text>
+<text x="718" y="635" class="t" fill="#064e3b" font-size="15">Citizen reports NLP</text>
+<text x="686" y="660" class="s">language re-detection (script + Banglish)</text>
+<text x="686" y="679" class="s">symptoms + negation · gazetteer → DMA</text>
+<text x="686" y="698" class="s">TF-IDF + time dedup · echo detection</text>
+<text x="686" y="721" class="m" fill="#10b981">→ unique people, symptoms, cluster</text>
+<path d="M1070 680 H1090" class="ar"/>
+<rect x="670" y="770" width="400" height="152" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" filter="url(#sh)"/>
+<circle cx="696" cy="796" r="13" fill="#10b981"/><text x="696" y="801" text-anchor="middle" class="n">4</text>
+<text x="718" y="801" class="t" fill="#064e3b" font-size="15">Impact ranker</text>
+<text x="686" y="826" class="s">LightGBM P(loss), 4,000 sim episodes</text>
+<text x="686" y="845" class="s">NRW band kL/d · critical sites ≤ 400 m</text>
+<text x="686" y="864" class="s">population · SLA urgency · OOD check</text>
+<text x="686" y="887" class="m" fill="#10b981">→ P(loss), impact, kL/d band</text>
+<path d="M1070 846 H1090" class="ar"/>
+<path d="M1090 348 V846" stroke="#475569" stroke-width="2" fill="none"/>
+<path d="M1090 300 H1108" class="ar"/>
+<path d="M1090 348 V300" stroke="#475569" stroke-width="2" fill="none"/>
+<rect x="1110" y="190" width="370" height="300" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1126" y="221" class="t" fill="#78350f" font-size="15">Fusion policy  fusion-policy-1.4</text>
+<rect x="1444.8" y="204" width="23.2" height="22" rx="11" fill="#fef3c7"/><text x="1456.4" y="219" text-anchor="middle" class="chip" fill="#78350f">③</text>
+<text x="1126" y="246" class="s">score = Σ weight × factor (weights on screen)</text>
+<text x="1126" y="265" class="s">conflict rules, e.g. reports ↑ + meters flat</text>
+<text x="1126" y="284" class="s">    → verify first, cap confidence</text>
+<text x="1126" y="303" class="s">billing artifact → desk review, not a crew</text>
+<text x="1126" y="322" class="s">stale / offline feed → freeze rank at last</text>
+<text x="1126" y="341" class="s">    good score + timestamp, cap confidence</text>
+<text x="1126" y="360" class="s">role missing → fuse the rest, show the gap</text>
+<text x="1126" y="379" class="s">model down → fallback ranker + review</text>
+<text x="1126" y="398" class="s">emits: score · factors · confidence ·</text>
+<text x="1126" y="417" class="s">    review_required · safe next step only</text>
+<text x="1126" y="436" class="s">degraded mode is per district, not global</text>
+<text x="1126" y="455" class="s">policy + model version on every item</text>
+<text x="1126" y="474" class="s">→ ranked queue · evidence · next step</text>
+<rect x="1110" y="506" width="370" height="116" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1126" y="537" class="t" fill="#78350f" font-size="15">Water economics (IWA)</text>
+<text x="1126" y="562" class="s">water balance · indicative ILI · UARL</text>
+<text x="1126" y="581" class="s">cost of waiting = excess kL/d × Tk 25/kL</text>
+<text x="1126" y="600" class="s">people-equivalent = kL ÷ 150 L</text>
+<rect x="1110" y="638" width="370" height="96" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1126" y="669" class="t" fill="#78350f" font-size="15">Explainer EN + বাংলা</text>
+<text x="1126" y="694" class="s">template bound to stored fields only</text>
+<text x="1126" y="713" class="s">no LLM, no invented readings</text>
+<rect x="1110" y="750" width="370" height="104" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1126" y="781" class="t" fill="#78350f" font-size="15">Crew optimizer (MILP)</text>
+<text x="1126" y="806" class="s">scipy HiGHS · crew type, shift, job limits</text>
+<text x="1126" y="825" class="s">proposal only; never dispatches</text>
+<rect x="1110" y="870" width="370" height="66" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1126" y="901" class="t" fill="#78350f" font-size="14">Result cache + snapshot file</text>
+<text x="1126" y="922" class="s">key (data_version, faults) · read-only fallback if DB down</text>
+<path d="M1480 564 H1500" class="ar"/>
+<path d="M1480 686 H1500" class="ar"/>
+<path d="M1480 802 H1500" class="ar"/>
+<path d="M1500 260 V802" stroke="#475569" stroke-width="2" fill="none"/>
+<path d="M1480 260 H1518" class="ar"/>
+<rect x="1520" y="190" width="440" height="132" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1536" y="221" class="t" fill="#312e81" font-size="15">API + live stream</text>
+<rect x="1924.8" y="204" width="23.2" height="22" rx="11" fill="#e0e7ff"/><text x="1936.4" y="219" text-anchor="middle" class="chip" fill="#312e81">④</text>
+<text x="1536" y="246" class="s">FastAPI REST · /api/queue · /api/dma/{id}</text>
+<text x="1536" y="265" class="s">SSE /api/stream (Last-Event-ID resume,</text>
+<text x="1536" y="284" class="s">polling fallback behind proxies)</text>
+<text x="1536" y="307" class="m" fill="#6366f1">X-Policy-Version on every response</text>
+<rect x="1520" y="338" width="440" height="104" rx="14" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1536" y="369" class="t" fill="#7f1d1d" font-size="15">Permission layer</text>
+<text x="1536" y="394" class="s">one role table, enforced by the API (403 +</text>
+<text x="1536" y="413" class="s">plain reason) and mirrored in the UI</text>
+<text x="1536" y="436" class="m" fill="#ef4444">crew lead: own crew&#x27;s jobs only</text>
+<rect x="1520" y="458" width="440" height="120" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1536" y="489" class="t" fill="#312e81" font-size="15">Operator console</text>
+<rect x="1924.8" y="472" width="23.2" height="22" rx="11" fill="#e0e7ff"/><text x="1936.4" y="487" text-anchor="middle" class="chip" fill="#312e81">⑤</text>
+<text x="1536" y="514" class="s">story-first queue + evidence · Explain mode</text>
+<text x="1536" y="533" class="s">Leaflet map, OSM tiles via caching proxy</text>
+<text x="1536" y="552" class="s">live activity dock · Go live · Reset demo</text>
+<rect x="1520" y="594" width="140" height="100" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1536" y="625" class="t" fill="#312e81" font-size="14">Coordinator</text>
+<text x="1536" y="650" class="s">approves trips</text>
+<text x="1536" y="669" class="s">closes cases</text>
+<rect x="1670" y="594" width="140" height="100" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1686" y="625" class="t" fill="#312e81" font-size="14">NRW analyst</text>
+<text x="1686" y="650" class="s">desk checks</text>
+<text x="1686" y="669" class="s">model + data</text>
+<rect x="1820" y="594" width="140" height="100" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1836" y="625" class="t" fill="#312e81" font-size="14">Crew lead</text>
+<text x="1836" y="650" class="s">/field, Bangla</text>
+<text x="1836" y="669" class="s">accept → fix</text>
+<rect x="1520" y="710" width="440" height="126" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1536" y="741" class="t" fill="#312e81" font-size="15">Case state machine</text>
+<rect x="1924.8" y="724" width="23.2" height="22" rx="11" fill="#e0e7ff"/><text x="1936.4" y="739" text-anchor="middle" class="chip" fill="#312e81">⑥</text>
+<text x="1536" y="766" class="s">new → assigned → acknowledged → in_progress</text>
+<text x="1536" y="785" class="s">→ resolved | escalated | false_positive → closed</text>
+<text x="1536" y="804" class="s">owner · sent to · next step · status</text>
+<text x="1536" y="827" class="m" fill="#6366f1">audit_log: who, role, when · CSV export</text>
+<rect x="1520" y="852" width="440" height="84" rx="14" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1536" y="883" class="t" fill="#7f1d1d" font-size="15">Never automated</text>
+<text x="1536" y="904" class="s">dispatch · billing changes · valve control · theft verdicts</text>
+<text x="1536" y="923" class="s">low confidence needs a person to tick "reviewed"</text>
+<path d="M1740 322 V336" class="ar"/>
+<path d="M1740 442 V456" class="ar"/>
+<path d="M1740 578 V592" class="arh"/>
+<path d="M1740 694 V708" class="arh"/>
+<rect x="40" y="1010" width="1920" height="176" rx="18" fill="#faf7ff" stroke="#c4b5fd" stroke-width="1.4"/>
+<text x="62" y="1042" class="lane" fill="#6d28d9">⑦ · LEARNING LOOP  (the system around the prediction)</text>
+<rect x="62" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="78" y="1091" class="t" fill="#4c1d95" font-size="15">Prediction log</text>
+<text x="78" y="1116" class="s">every score with the</text>
+<text x="78" y="1135" class="s">exact inputs seen</text>
+<path d="M310 1112 H330" class="arf"/>
+<rect x="332" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="348" y="1091" class="t" fill="#4c1d95" font-size="15">Out-of-range check</text>
+<text x="348" y="1116" class="s">inputs vs training</text>
+<text x="348" y="1135" class="s">feature ranges</text>
+<path d="M580 1112 H600" class="arf"/>
+<rect x="602" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="618" y="1091" class="t" fill="#4c1d95" font-size="15">Field outcome</text>
+<text x="618" y="1116" class="s">crew result on a</text>
+<text x="618" y="1135" class="s">closed case = label</text>
+<path d="M850 1112 H870" class="arf"/>
+<rect x="872" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="888" y="1091" class="t" fill="#4c1d95" font-size="15">Train challenger</text>
+<text x="888" y="1116" class="s">LightGBM, sim +</text>
+<text x="888" y="1135" class="s">field (weight 25)</text>
+<path d="M1120 1112 H1140" class="arf"/>
+<rect x="1142" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1158" y="1091" class="t" fill="#4c1d95" font-size="15">Promotion gate</text>
+<text x="1158" y="1116" class="s">AUC · recall · false</text>
+<text x="1158" y="1135" class="s">alarms · taka value</text>
+<path d="M1390 1112 H1410" class="arf"/>
+<rect x="1412" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1428" y="1091" class="t" fill="#4c1d95" font-size="15">Person promotes</text>
+<text x="1428" y="1116" class="s">audited; never</text>
+<text x="1428" y="1135" class="s">automatic</text>
+<path d="M1660 1112 H1680" class="arf"/>
+<rect x="1682" y="1060" width="248" height="104" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1698" y="1091" class="t" fill="#4c1d95" font-size="15">One-click rollback</text>
+<text x="1698" y="1116" class="s">previous model</text>
+<text x="1698" y="1135" class="s">restored</text>
+<path d="M1960 773 H1982 V1000 H722 V1058" class="arf"/>
+<text x="1300" y="994" font-size="12.5" font-weight="700" fill="#6d28d9">crew result on a closed case becomes a training label</text>
+<path d="M1536 1058 V1050 H658 V846 H668" class="arf"/>
+<text x="900" y="1046" font-size="12.5" font-weight="700" fill="#6d28d9">promoted model goes back into the Impact ranker</text>
+<text x="420" y="1040" font-size="12.5" font-weight="700" fill="#6d28d9" text-anchor="start"> </text>
+<rect x="40" y="1210" width="1920" height="176" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+<text x="62" y="1242" class="lane">OBSERVABILITY · RESILIENCE · DEPLOYMENT</text>
+<rect x="62" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="78" y="1291" class="t" fill="#0f172a" font-size="15">/health · /ready</text>
+<text x="78" y="1316" class="s">per-role status, ingest,</text>
+<text x="78" y="1335" class="s">degraded DMAs (503 if DB down)</text>
+<rect x="332" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="348" y="1291" class="t" fill="#0f172a" font-size="15">/metrics → Prometheus</text>
+<text x="348" y="1316" class="s">role latency + up, fusion,</text>
+<text x="348" y="1335" class="s">ingest rows, case moves :9090</text>
+<rect x="602" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="618" y="1291" class="t" fill="#0f172a" font-size="15">Grafana :3000</text>
+<text x="618" y="1316" class="s">12 auto-provisioned panels</text>
+<text x="618" y="1335" class="s">anonymous viewer</text>
+<rect x="872" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="888" y="1291" class="t" fill="#0f172a" font-size="15">JSON logs</text>
+<text x="888" y="1316" class="s">fusion · case · ingest · fault</text>
+<text x="888" y="1335" class="s">events, PII-redacted</text>
+<rect x="1142" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1158" y="1291" class="t" fill="#0f172a" font-size="15">Fault switches</text>
+<text x="1158" y="1316" class="s">model / DB / any role down</text>
+<text x="1158" y="1335" class="s">live, from the System tab</text>
+<rect x="1412" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1428" y="1291" class="t" fill="#0f172a" font-size="15">Load test</text>
+<text x="1428" y="1316" class="s">/api/queue 1,938 rps @ c=10</text>
+<text x="1428" y="1335" class="s">p95 3.8 ms · 0 errors</text>
+<rect x="1682" y="1260" width="248" height="104" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1698" y="1291" class="t" fill="#0f172a" font-size="15">docker compose up</text>
+<text x="1698" y="1316" class="s">app :8000 · prometheus · grafana</text>
+<text x="1698" y="1335" class="s">non-root · k8s kustomize too</text>
+<text x="40" y="1408" font-size="12" fill="#94a3b8">Synthetic data only · on-premises: no cloud AI calls, fonts bundled, map tiles proxied and cached by the server · 39 automated tests · github.com/Mitahi-1810/AquaSentinel</text>
 </svg>

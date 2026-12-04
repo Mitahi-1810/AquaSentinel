@@ -42,6 +42,23 @@ What changed:
 - `/api/dma/{id}` returns the full evidence bundle (series, all role outputs), about 10× the queue payload, and is not response-cached. Its throughput falls at c=50 (p95 489 ms). Next step would be the same per-version cache.
 - Single process + SQLite is a deliberate prototype choice (zero external dependencies, reproducible). The production path would be Postgres plus several API replicas, with the pipeline as a worker.
 
+## Final build re-run (2026-12-04, 11:47 UTC)
+
+Re-run on the final build in Docker, with everything switched on that the demo uses: the live activity watcher, the server-sent event stream and a public tunnel attached to the same container. Same script, same levels. Raw results: `loadtest/results/loadtest_20261204T114753Z.json`.
+
+| Path | Concurrency | Requests | RPS | p50 ms | p95 ms | p99 ms | Errors |
+|---|---|---|---|---|---|---|---|
+| GET /api/queue (prioritization, cached ranking) | 10 | 18691 | 1245.8 | 3.9 | 28.3 | 52.7 | 0 (0.0%) |
+| GET /api/queue (prioritization, cached ranking) | 25 | 11426 | 760.9 | 20.4 | 102.5 | 170.8 | 0 (0.0%) |
+| GET /api/queue (prioritization, cached ranking) | 50 | 9471 | 629.3 | 54.0 | 234.9 | 385.8 | 0 (0.0%) |
+| GET /api/queue?fresh=1 (full roles+fusion recompute) | 5 | 613 | 40.6 | 121.3 | 138.0 | 151.6 | 0 (0.0%) |
+| GET /api/queue?fresh=1 (full roles+fusion recompute) | 10 | 620 | 40.6 | 241.9 | 263.0 | 280.5 | 0 (0.0%) |
+| GET /api/dma/{id} (evidence drill-down) | 10 | 19372 | 1291.1 | 3.8 | 27.4 | 50.4 | 0 (0.0%) |
+| GET /api/dma/{id} (evidence drill-down) | 25 | 10044 | 668.9 | 22.9 | 116.9 | 187.9 | 0 (0.0%) |
+| GET /api/dma/{id} (evidence drill-down) | 50 | 11713 | 774.9 | 44.8 | 183.4 | 303.4 | 0 (0.0%) |
+
+About 82,000 requests, 0 errors. Throughput and latency match the earlier containerised run below, so the live stream and the extra features added no measurable cost. The native (non-Docker) table above remains the best case on this laptop.
+
 ## Containerised run (docker compose, app container on Docker Desktop for Mac, client on host)
 | Path | Concurrency | Requests | RPS | p50 ms | p95 ms | p99 ms | Errors |
 |---|---|---|---|---|---|---|---|

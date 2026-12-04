@@ -11,6 +11,8 @@ All faults can be injected live from System & Resilience in the UI (or `POST /ap
 | Low confidence | review_required; assignment blocked (HTTP 428) until a human confirms review; nothing is ever auto-dispatched | try to assign DHN-003 after scenario B | audit shows `confirm_review=true` |
 | Stale / offline feed (per DMA) | degraded mode for that DMA only; rank frozen at last live; confidence capped; sensor-check action | replay C | banner, chips, `aqua_queue_degraded_dmas` |
 | Malformed scenario JSON | rejected and logged as a whole (schema + DMA + timestamp checks) | drop a bad JSON into `var/inbox/` | moved to `var/inbox/rejected/` |
+| Live stream blocked by a proxy | The page falls back from server-sent events to asking `/api/live` every 2 s; the activity panel and queue keep updating | open the app through a tunnel or proxy | Live activity panel keeps moving |
+| Two screens flipping switches | A fault switch changes only the one setting pressed, on top of the server's current state, so screens cannot undo each other | flip switches from two browsers | `/api/system` faults |
 | Process crash | Docker `restart: unless-stopped` + healthcheck; k8s liveness/readiness probes; state persists in a volume | `docker kill` the app | compose restarts it |
 
 If ranking raises an exception, readiness returns HTTP 503 with the pipeline error. Liveness remains available. A working fallback ranker still returns HTTP 200 with degraded status. The readiness regression test exercises failure, recovery and fallback.

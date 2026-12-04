@@ -51,7 +51,8 @@ After the referee:
 - a **crew optimizer** (a small integer program) proposes which crew goes where, respecting shifts and job limits, but only proposes;
 - a **person** opens a case, assigns it, and the crew lead accepts, starts and resolves it;
 - every step goes into an **audit trail**;
-- what the crew found comes back as a **field outcome**, which is the real-world label to retrain on.
+- what the crew found comes back as a **field outcome**, which is the real-world label to retrain on;
+- the **model desk** (Model tab) keeps a log of every prediction with the exact inputs it saw, flags inputs the model never saw in training, trains a new "challenger" model on those field labels, tests it against the live "champion" on the same held-out data, and only lets it go live if it passes a four-rule gate and a person clicks Promote. One click rolls it back.
 
 That last loop is the answer to the judges' point about building a system around the prediction. The prediction (P of a leak) is one part. Around it sit data checking, four specialists, a referee, a decision brief, cost in taka, human ownership, the field, the feedback loop, monitoring, fallbacks and a load test.
 
@@ -60,7 +61,8 @@ That last loop is the answer to the judges' point about building a system around
 ## Part 3. The website, screen by screen
 
 ### Top bar (always visible)
-- Tabs: Command, Cases, Citizen reports, Crews, Evidence, Data, System.
+- Tabs: Command, Cases, Reports, Crews, Evidence, Model, Data, System.
+- **Explain switch.** Turn it on and every part of the screen gets a small blue tag saying what it is and which part of the brief it answers. Use it when a judge asks "where is X?", or leave it on for the first minute of the demo.
 - Field view button: opens the crew's phone page.
 - "Data as of ... UTC · ... Dhaka": the simulation clock. All data is synthetic, and the clock is the newest timestamp in the data, so demos repeat exactly.
 - Green NORMAL or amber DEGRADED badge: the platform's own health in one word.
@@ -68,9 +70,11 @@ That last loop is the answer to the judges' point about building a system around
 
 ### Command tab (the main screen)
 
-**Role pills, top right.** Temporal, Hydraulic, Reports NLP, Impact, Loss model, each with a green dot. They turn red when one is down. Brief: "≥3 intelligence roles, easy to identify".
+**The headline.** One big sentence built from live data, for example "Leaks are costing Tk 4,800 a day. Start with Mohammadpur Beribadh." The line under it says what to do and how sure the system is. If the data goes stale, the background turns warm and the sentence changes. If the database is down, it says so.
 
-**The stakes strip (five cards).**
+**Role pills, top right of the headline.** Temporal, Hydraulic, Reports NLP, Impact, Loss model, each with a green dot. They turn red when one is down. Brief: "≥3 intelligence roles, easy to identify".
+
+**The stakes strip (five numbers under the headline).**
 - Cost of waiting, Tk per day: water being lost above normal right now, priced at Tk 25 per kilolitre, Dhaka WASA's reported production cost.
 - Water lost to active events, kL per day.
 - Enough water for N people: the same loss expressed as people at 150 litres a day. Dhaka rations supply, so lost water is water someone didn't get.
@@ -79,7 +83,7 @@ That last loop is the answer to the judges' point about building a system around
 
 Why it's there: a rank alone doesn't tell a manager why to act. Taka and people do. This is our "problem understanding" moment.
 
-**Investigation queue (left column).** Every DMA, ranked. Each card shows rank, name, the score out of 100, the recommended next step, a confidence pill (high, medium, low), a taka-per-day chip, hypothesis chips (suspected loss, demand surge, billing artifact, report-driven), flags (review required, rank frozen, feed stale), the linked case, and a thin coloured bar showing which factors built the score. Brief: "ranked queue with explicit ranking factors".
+**Investigation queue (left column).** Every DMA, ranked. Each card shows rank, name, the score out of 100, the recommended next step, a confidence pill (high, medium, low), a taka-per-day chip, hypothesis chips (suspected loss, demand surge, billing artifact, report-driven), flags (review required, rank frozen, feed stale, unfamiliar input), the linked case, and a thin coloured bar showing which factors built the score. Brief: "ranked queue with explicit ranking factors".
 
 **Detail panel (middle), top to bottom:**
 1. Header: name, rank, score, confidence and the reason it's capped if it is.
@@ -124,6 +128,15 @@ Crews on record with shifts and availability, and the full optimizer proposal, i
 4. **Loss model validation.** AUC 0.987 against 0.879 for night flow alone, plus results by condition. It also notes that we removed data-quality flags from the model after catching it using them as a shortcut.
 5. **Water economics method.** Every assumption, with its source.
 
+### Model tab (the system around the prediction)
+This is the direct answer to "build a system around your prediction".
+1. **Lifecycle strip.** Predict, log inputs, check range, crew finds out, train challenger, gate, person promotes, roll back if needed. Read it left to right; it's the whole idea in one line.
+2. **Five cards.** The live model and whether it's the one we shipped, how many predictions are logged, how many field labels exist, how many of the latest predictions had unfamiliar inputs, and what the live model was trained on.
+3. **Challenger panel.** Click **Train challenger** (about 8 seconds). It retrains on fresh simulated data plus every field outcome, weighting each real outcome 25 times a simulated one. Then it scores the live model and the challenger on the same held-out set and the same benchmark districts. Green means the challenger is better, red means worse.
+4. **Promotion gate.** Four rules: AUC can't drop, false alarms can't rise by more than a point, leaks found can't drop by more than a point, net taka value can't drop by more than 2%. If any fails, the Promote button stays grey. In our runs the gate usually blocks: the challenger finds the same leaks but sends crews on more wasted trips. That's the gate doing its job, and a good thing to show.
+5. **Model history.** Every train, promote and rollback, with who did it. Same audit table as cases.
+6. **Prediction log.** Each district's P(loss), score and rank from the latest run. A blue "unfamiliar input" chip means one of the inputs was outside the range seen in training (Mirpur-10's night-flow z-score, right now). The model still answers, but you should trust it a bit less, and the impact tile in the detail panel says so.
+
 ### Data tab
 Upload a CSV. It's checked against the data pack's schemas. Bad rows are rejected with a reason and logged, and good rows still load. Brief: "schema validation, invalid rows rejected and logged".
 
@@ -152,7 +165,7 @@ Each beat says what to say and where to point.
 6. **Show a human owns it (Cases or the case box).** Try to assign without ticking review. It's refused. Tick it, assign. Open the field view on a phone: "The crew lead gets it in Bangla, accepts it, and every step is in the audit trail."
 7. **Show it's better than today (Evidence tab).** "We raced it against the rule utilities use now. Same data, one day at a time. 97% of leaks found against 67%, with fewer wasted trips."
 8. **Show it doesn't break (System tab).** Switch off the loss model: fallback ranker, everything flagged for review. Switch it back on.
-9. **Close the loop (Evidence → Field outcomes).** "When the crew reports what they found, it comes back here. That's how this stops depending on our simulator and starts learning from the city."
+9. **Close the loop (Field view, then the Model tab).** In the field view, resolve a case as "leak repaired". Open the Model tab: field labels went from 0 to 1. Click Train challenger. "The crew's answer is now a training label. The new model is tested against the live one on the same data. Here the gate blocked it because it would send crews on more wasted trips, so nothing changed. If it had passed, a person would still have to press Promote, and one click rolls it back. That's the system around the prediction." Point at the blue "unfamiliar input" chip on Mirpur-10: "And when the model sees something it was never trained on, it tells you."
 
 ---
 
@@ -175,6 +188,8 @@ Each beat says what to say and where to point.
 | DB issue → cached read-only | System → Database down |
 | One role down → fuse the rest | System → role checkboxes |
 | Observability | Grafana (port 3000), /metrics, /ready |
+| System around the prediction | Model tab: prediction log, unfamiliar-input flags, challenger, gate, promote, rollback |
+| Where is each requirement? | Explain switch in the top bar |
 | Load test | docs/LOADTEST.md: about 1,300 to 1,900 requests a second, 0 errors |
 | Safe wording, no theft claims | "suspected loss", "needs verification" everywhere |
 
@@ -187,9 +202,13 @@ Each beat says what to say and where to point.
 **How do you know it's good?** Three ways:
 - the Evidence tab benchmark against the industry rule;
 - the holdout self-test from the data pack (the injected leak is caught at P 0.999, and the negative control is left alone at P 0.009);
-- all five scenarios behave as the brief requires, with 27 automated tests.
+- all five scenarios behave as the brief requires, with 29 automated tests.
 
 **Your data is synthetic. Doesn't that make the results meaningless?** It limits them, and we say so on screen. That's why we measure change against each DMA's own baseline rather than absolute numbers, and why the field outcome log exists: it collects the real labels a utility would retrain on.
+
+**How does the model improve, and what stops a bad update?** Every prediction is logged with its inputs. When a crew resolves a case, the outcome is joined to the prediction made before the visit, and that pair is a label. A challenger trains on those labels, and it goes live only if it passes the four-rule gate on held-out data and a person promotes it. Rollback is one click, and every step is audited.
+
+**What if the city changes and the model goes stale?** Each prediction is checked against the range of every input seen in training. Out-of-range inputs show as an "unfamiliar input" chip on the queue and in the prediction log, and Prometheus counts them (aqua_model_ood_items), so a dashboard can alert on drift.
 
 **Why not use minimum night flow directly, like the textbooks?** Dhaka buildings refill underground and rooftop tanks at night, so a lot of night water is legitimate. The textbook method would call that leakage. Change against the DMA's own normal handles it.
 

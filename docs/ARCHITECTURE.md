@@ -107,6 +107,17 @@ After fusion, each item gets an economics block that leaves the rank unchanged:
 
 `/field` is a phone-first page for crew leads, Bangla by default. It lists the cases assigned to the selected crew, the incident location with a maps link, nearby critical sites, the Bangla alert, and the next legal transitions (accept, start, resolve with an outcome, escalate). It calls the same case API with `X-Actor-Role: crew_lead`, so every step lands in the audit trail. `GET /api/outcomes` reads the resolutions back as a hit rate and a list of prediction-versus-finding pairs. That is the labelled history a utility would retrain on.
 
+## Model operations (`modelops.py`)
+
+The loss model has a lifecycle, not just a file.
+
+- **Prediction log.** Every pipeline run writes one row per district to `prediction_log`: time, data version, model version, P(loss), score, confidence, rank, the exact feature vector and any out-of-range features.
+- **Out-of-distribution check.** Training-time 0.5 and 99.5 percentiles per feature are stored in `app/models/feature_ranges.json`. A value outside them is flagged on the queue item (`ood`), in the impact role's evidence, and in the Prometheus gauge `aqua_model_ood_items`.
+- **Labels from the field.** A resolved case is joined to the last prediction made for that district before the resolution. Leak outcomes count as 1, no-fault outcomes as 0.
+- **Challenger.** `POST /api/models/challenger` (NRW analyst or coordinator) trains LightGBM on 4,000 fresh simulated episodes plus every field label at weight 25, saves it under `var/model_registry/<version>/`, and scores champion and challenger on the same held-out set (1,000 episodes, seed 4242) and the same benchmark (300 districts, seed 777).
+- **Gate.** Promotion needs all four: AUC not lower by more than 0.005, benchmark false alarms not higher by more than 1 point, recall not lower by more than 1 point, net value not lower by more than 2%. A failed gate returns 409.
+- **Promote and rollback.** Both are explicit human actions, written to the audit log with entity type `model`, and both invalidate the ranking cache so the next run uses the new model. Reset returns to the shipped model.
+
 ## Benchmark
 
 `python -m app.benchmark` replays 600 fresh simulated districts day by day through the night-flow threshold rule, CUSUM, the temporal role and the loss model, and scores them on leaks found within 7 days, false alarms and net taka value. See [BENCHMARK.md](BENCHMARK.md).

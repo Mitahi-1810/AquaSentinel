@@ -353,3 +353,31 @@ def test_challenger_gate_promote_rollback_audited(client, monkeypatch):
     assert back["active"] == client.get("/api/models").json()["shipped_version"]
     actions = [h["action"] for h in client.get("/api/models").json()["history"]]
     assert {"challenger_trained", "promoted", "rolled_back"} <= set(actions)
+
+
+def test_map_layers_place_reports_crews_and_routes(client):
+    client.post("/api/scenarios/B/replay")
+    m = client.get("/api/map").json()
+    assert {d["dma_id"] for d in m["dmas"]} >= {"DMA-GUL-014", "DMA-DHN-003"}
+    top = min(m["dmas"], key=lambda d: d["rank"])
+    assert {"action", "confidence", "cost_tk_day", "critical_near", "ood"} <= set(top)
+    # reports without GPS are still placed, at the landmark they mention, and echoes stay marked
+    assert any(r["placed_by"] == "landmark" for r in m["reports"])
+    dhn = m["report_counts"]["DMA-DHN-003"]
+    assert dhn["total"] > dhn["unique"] >= 1
+    assert m["crews"] and all(c["base_is_approx"] for c in m["crews"])
+    ids = {c["crew_id"] for c in m["crews"]}
+    assert all(r["crew_id"] in ids for r in m["routes"])
+
+
+def test_tile_proxy_serves_cache_and_degrades_offline(client, tmp_path, monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main, "TILE_DIR", tmp_path)
+    monkeypatch.setattr(main, "TILE_URL", "http://127.0.0.1:9/{z}/{x}/{y}.png")
+    r = client.get("/tiles/12/3021/1755.png")
+    assert r.status_code == 200 and r.headers["x-tile"] == "offline" and r.content.startswith(b"\x89PNG")
+    (tmp_path / "12" / "3021").mkdir(parents=True)
+    (tmp_path / "12" / "3021" / "1755.png").write_bytes(b"\x89PNGcached")
+    r = client.get("/tiles/12/3021/1755.png")
+    assert r.headers["x-tile"] == "cache" and r.content == b"\x89PNGcached"
+    assert client.get("/tiles/2/9/0.png").status_code == 404

@@ -15,7 +15,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from . import cases, db, ingest, pipeline, scenarios
-from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, MODEL_DIR, POLICY_VERSION, WATCH_INBOX
+from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, MODEL_DIR, POLICY_VERSION, VAR_DIR, WATCH_INBOX
 from .db import DBUnavailable, Faults
 from .logging_setup import log_event, log_warn, setup_logging
 from .metrics_prom import HTTP_LAT, HTTP_REQS, SNAPSHOT_SERVED
@@ -230,6 +230,61 @@ def _dma_payload(res, dma_id):
             "cases": [c for c in cases.list_cases() if c["dma_id"] == dma_id]}
 
 
+TILE_DIR = VAR_DIR / "tile_cache"
+TILE_URL = os.environ.get("TILE_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+TILE_UA = "AquaSentinel/1.0 (water-loss operations console)"
+_PIXEL = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082")  # 1x1 transparent PNG when offline
+
+
+@app.get("/tiles/{z}/{x}/{y}.png")
+def tile(z: int, x: int, y: int):
+    """Basemap tiles through the app: each tile is fetched once and kept on disk, so a map that was opened
+    while online keeps working if the venue or control room loses internet. Vector layers never depend on it."""
+    if not (0 <= z <= 19 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise HTTPException(404, "no such tile")
+    f = TILE_DIR / str(z) / str(x) / f"{y}.png"
+    headers = {"Cache-Control": "public, max-age=604800"}
+    if f.exists():
+        return Response(f.read_bytes(), media_type="image/png", headers={**headers, "X-Tile": "cache"})
+    import urllib.request
+    url = TILE_URL.format(s="abcd"[(x + y) % 4], z=z, x=x, y=y)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": TILE_UA, "Referer": "http://localhost:8000/"})
+        with urllib.request.urlopen(req, timeout=4, context=_tls()) as r:
+            data = r.read()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(f)
+        return Response(data, media_type="image/png", headers={**headers, "X-Tile": "fetched"})
+    except Exception:
+        return Response(_PIXEL, media_type="image/png", headers={"Cache-Control": "no-store", "X-Tile": "offline"})
+
+
+def _tls():
+    import ssl
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def _report_point(a, gaz, k):
+    """GPS if the report had it; otherwise the gazetteer landmark it was matched to, nudged so stacked reports stay visible."""
+    if a.get("lat") is not None and a.get("lon") is not None:
+        return a["lat"], a["lon"], "gps"
+    lm = gaz.get((a.get("landmark") or "").strip().lower())
+    if lm is None and a.get("dma_id"):
+        lm = next((g for g in gaz.values() if g["dma_id"] == a["dma_id"]), None)
+    if lm is None:
+        return None, None, None
+    ang = (k * 2.399963) % 6.2832  # golden-angle spiral
+    r = 0.00045 + 0.00012 * (k % 5)
+    import math
+    return lm["lat"] + r * math.sin(ang), lm["lon"] + r * math.cos(ang), "landmark"
+
+
 @app.get("/api/map")
 def map_layer():
     res = pipeline.compute()
@@ -237,12 +292,56 @@ def map_layer():
     geo = json.loads(geo_path.read_text()) if geo_path.exists() else {"features": []}
     items = {it["dma_id"]: it for it in res["items"]}
     dmas = db.query("SELECT * FROM dma_master")
-    return {"dmas": [{**d, "rank": items[d["dma_id"]]["rank"], "score": items[d["dma_id"]]["priority_score"],
-                      "band": items[d["dma_id"]]["confidence_band"], "feed": items[d["dma_id"]]["feed_status"],
-                      "hypotheses": items[d["dma_id"]]["hypotheses"]} for d in dmas],
-            "polygons": geo.get("features", []), "sites": db.query("SELECT * FROM critical_sites"),
-            "reports": [{"report_id": a["report_id"], "lat": a["lat"], "lon": a["lon"], "dma_id": a["dma_id"], "dup": bool(a["dup_of"])}
-                        for a in res["reports_annotated"] if a.get("lat") is not None]}
+    gaz = {}
+    gpath = DATA_PACK / "samples" / "landmark_gazetteer.csv"
+    if gpath.exists():
+        for row in csv.DictReader(gpath.open(encoding="utf-8")):
+            gaz[row["landmark"].strip().lower()] = {"landmark": row["landmark"], "dma_id": row["dma_id"],
+                                                    "lat": float(row["lat"]), "lon": float(row["lon"])}
+
+    def dma_row(d):
+        it = items[d["dma_id"]]
+        ev = ((it.get("economics") or {}).get("event") or {})
+        return {**d, "rank": it["rank"], "score": it["priority_score"], "band": it["confidence_band"],
+                "confidence": it["confidence"], "feed": it["feed_status"], "hypotheses": it["hypotheses"],
+                "action": it["action_label"], "review_required": it["review_required"],
+                "cost_tk_day": ev.get("cost_of_waiting_tk_day"), "ood": it.get("ood", []),
+                "case": (it.get("case") or {}).get("status"),
+                "critical_near": [s["name"] for s in (((it.get("_roles") or {}).get("impact") or {}).get("critical_sites") or [])
+                                  if s.get("within_radius")]}
+
+    reports, per_dma = [], {}
+    for k, a in enumerate(res["reports_annotated"]):
+        lat, lon, how = _report_point(a, gaz, k)
+        if a.get("dma_id"):
+            c = per_dma.setdefault(a["dma_id"], {"total": 0, "unique": 0})
+            c["total"] += 1
+            c["unique"] += 0 if a.get("dup_of") else 1
+        if lat is None:
+            continue
+        reports.append({"report_id": a["report_id"], "lat": lat, "lon": lon, "placed_by": how, "dma_id": a["dma_id"],
+                        "dup": bool(a["dup_of"]), "dup_of": a.get("dup_of"), "text": a.get("text"), "channel": a.get("channel"),
+                        "ts": a.get("ts"), "symptoms": a.get("symptoms") or []})
+
+    centroids = {}
+    for d in dmas:
+        centroids.setdefault(d["zone_code"], []).append((d["centroid_lat"], d["centroid_lon"]))
+    plan = res.get("dispatch_plan") or {}
+    crews = []
+    for n, c in enumerate(plan.get("crews") or []):
+        pts = centroids.get(c.get("base_zone_code") or "")
+        if not pts:
+            continue
+        lat = sum(p[0] for p in pts) / len(pts) - 0.0035 - 0.0011 * (n % 3)
+        lon = sum(p[1] for p in pts) / len(pts) - 0.0045 + 0.0016 * (n % 3)
+        crews.append({"crew_id": c["crew_id"], "crew_name": c["crew_name"], "crew_type": c.get("crew_type"),
+                      "status": c.get("status"), "usable": c.get("usable"), "base_zone": c.get("base_zone_code"),
+                      "lat": lat, "lon": lon, "base_is_approx": True})
+    routes = [{"crew_id": x["crew_id"], "dma_id": x["dma_id"], "rank": x["rank"], "status": x["status"],
+               "review_required": x.get("review_required")} for x in plan.get("assignments") or []]
+    return {"dmas": [dma_row(d) for d in dmas], "polygons": geo.get("features", []), "sites": db.query("SELECT * FROM critical_sites"),
+            "reports": reports, "report_counts": per_dma, "landmarks": list(gaz.values()), "crews": crews, "routes": routes,
+            "impact_radius_m": 400, "basemap": {"attribution": "© OpenStreetMap contributors"}}
 
 
 @app.get("/api/reports")

@@ -6,7 +6,8 @@
 <title>AquaSentinel · Water loss command</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%230d0d0d'/%3E%3C/svg%3E">
 <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <header class="nav">
@@ -55,8 +56,21 @@
       </aside>
       <section class="panel detail" id="detail" data-x="Explanation · why here, what else it could be, what a person decides"><div class="empty">Select a district</div></section>
       <aside class="side">
-        <div class="panel" data-x="Spatial view · districts, critical sites, reports"><div class="panel-h">Map <span class="muted">synthetic geometry</span></div><div id="map"></div>
-          <div class="legend"><span><span class="dot hi"></span> high confidence</span><span><span class="dot me"></span> medium</span><span><span class="dot lo"></span> low</span><span><span class="sq"></span> critical site</span><span><span class="dot rp"></span> report</span></div></div>
+        <div class="panel mappanel" id="mapPanel" data-x="Spatial view · districts, critical sites, reports, crews">
+          <div class="panel-h">Network map <span class="row" style="margin:0"><span class="chip stale hidden" id="mapOffline" title="Tiles not cached yet and no internet. District, site, report and crew layers still come from the app.">basemap offline</span><button class="btn ghost sm" id="mapExpand" title="Full screen (Esc to close)">Expand</button></span></div>
+          <div class="layers" id="mapLayers">
+            <button data-layer="areas" class="on">Districts</button><button data-layer="sites" class="on">Critical sites</button><button data-layer="reports" class="on">Reports</button><button data-layer="crews" class="on">Crews</button><span class="muted small" id="mapNote" style="margin-left:auto;align-self:center">Dhaka</span>
+          </div>
+          <div id="map"></div>
+          <div class="maplegend">
+            <div class="ramp"><span>Priority</span><i></i><span>0 → 100</span></div>
+            <div class="row" style="margin:6px 0 0;gap:12px">
+              <span><span class="dot hi"></span> high</span><span><span class="dot me"></span> medium</span><span><span class="dot lo"></span> low confidence</span>
+              <span><span class="lg-site">H</span> critical site</span><span><span class="dot rp"></span> report</span><span><span class="lg-crew"></span> crew base</span><span><span class="lg-route"></span> proposed trip</span>
+            </div>
+            <div class="small muted" style="margin-top:6px">Squares are district boundaries from the data pack. Circles are approximate areas around a district centre. Crew bases are placed at their home zone.</div>
+          </div>
+        </div>
         <div class="panel" data-x="Dispatch proposal · optimizer suggests, a person approves"><div class="panel-h">Crew proposal <span class="muted">needs approval</span></div><div id="dispatchMini"></div></div>
       </aside>
     </div>
@@ -146,6 +160,7 @@
   </section>
 </main>
 <div id="modal" class="modal hidden"><div class="modal-c" id="modalC"></div></div>
-<script src="/static/app.js"></script>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

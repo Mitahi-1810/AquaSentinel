@@ -99,7 +99,15 @@ Why it's there: a rank alone doesn't tell a manager why to act. Taka and people 
 11. Case box: open a case, assign, escalate, audit trail.
 12. Reports mapped to this DMA.
 
-**Map (right).** Each DMA is a circle sized by score and coloured by confidence. Pink squares are critical sites, purple dots are reports. Dashed circles mean a stale or offline feed. Click a circle to select it.
+**Network map (right).** A real map of Dhaka (OpenStreetMap), greyed out so our layers stand out.
+- By default it zooms to the neighbourhood around the selected district. You see the district boundary, the pink 400 m impact radius the Impact role uses, the clinics and schools inside it (H, C, S), the citizen reports, and the crew bases.
+- **Expand** opens the whole city full screen. Esc or Close returns.
+- District shapes are shaded by priority (pale blue to red) and outlined by confidence (green, amber, red). A dashed outline means a stale feed. Squares are real boundaries from the data pack. Circles are approximate areas, because the data pack only has boundaries for two districts, and the hover card says which.
+- Pins show rank, district code and score. Black is the top three; blue is the one you selected. Hover any pin for the action, the taka cost of waiting, how many different people reported, and any unfamiliar-input warning.
+- Purple dots are reports. Filled means the report had GPS. Hollow means it had none and was placed at the landmark it mentions, such as "Beribadh". Faded means it's an echo of another report and was counted once.
+- Black squares are crew bases (approximate, at the crew's home zone). The dotted line is the optimizer's proposed trip, still awaiting approval.
+- The four buttons above the map switch layers on and off.
+- Tiles go through our own server and are saved on disk. Open the map once while online and it keeps working if the venue Wi-Fi drops. If tiles are missing, a "basemap offline" chip shows, and every layer above still works.
 
 **Crew proposal (right).** The optimizer's suggestion, always labelled "awaiting coordinator approval". Brief: "crew limits" and "no auto-dispatch".
 

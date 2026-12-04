@@ -97,7 +97,7 @@ function renderQueue(q) {
       <div class="fbar" title="ranking factors">${it.factors.map((f) => `<div class="f-${f.factor}" style="width:${(100 * f.points) / Math.max(total, 1)}%"></div>`).join("")}</div>
     </div>`;
   }).join("");
-  document.querySelectorAll(".qcard").forEach((el) => el.onclick = () => { S.sel = el.dataset.dma; renderQueue(S.queue); loadDetail(S.sel); });
+  document.querySelectorAll(".qcard").forEach((el) => el.onclick = () => selectDma(el.dataset.dma));
 }
 
 // ------------------------------------------------------------------ sparkline
@@ -292,21 +292,114 @@ function renderDispatch() {
   $("#dispatchFull").innerHTML = dispatchHTML(p, true);
 }
 
-// ------------------------------------------------------------------ map
+// ------------------------------------------------------------------ map (Leaflet, basemap tiles cached by the app at /tiles)
+const M = { map: null, groups: {}, data: null, fitted: false, lastSel: null, on: { areas: true, sites: true, reports: true, crews: true } };
+const BAND = { high: "#10a37f", medium: "#e8930c", low: "#ef4444" };
+const SITE_LETTER = { hospital: "H", clinic: "C", school: "S" };
+function prio(score) { // light blue to deep blue to red as priority rises
+  const t = Math.max(0, Math.min(1, score / 100));
+  const stops = [[0, [214, 226, 255]], [0.45, [47, 107, 255]], [1, [229, 57, 53]]];
+  let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+  const [t0, c0] = stops[i], [t1, c1] = stops[i + 1], k = (t - t0) / (t1 - t0);
+  return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(",")})`;
+}
+function selectDma(id) { S.sel = id; renderQueue(S.queue); loadDetail(id); if (M.data) drawMap(); }
+function initMap() {
+  if (M.map || !window.L) return;
+  M.map = L.map("map", { zoomControl: false, attributionControl: true, minZoom: 10, maxZoom: 18, zoomSnap: 1 }).setView([23.78, 90.39], 12);
+  L.control.zoom({ position: "bottomright" }).addTo(M.map);
+  new ResizeObserver(() => M.map.invalidateSize({ animate: false })).observe($("#map"));
+  const zc = () => { $("#map").classList.toggle("zfar", M.map.getZoom() < 14 && !isFull()); $("#map").classList.toggle("zcity", M.map.getZoom() < 14); };
+  M.map.on("zoomend", zc); M.zc = zc; zc();
+  M.map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  L.tileLayer("/tiles/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', className: "basetiles" }).addTo(M.map);
+  ["areas", "ring", "routes", "sites", "reports", "crews", "badges"].forEach((g) => M.groups[g] = L.layerGroup().addTo(M.map));
+  document.querySelectorAll("#mapLayers button").forEach((b) => b.onclick = () => {
+    const k = b.dataset.layer; M.on[k] = !M.on[k]; b.classList.toggle("on", M.on[k]); drawMap();
+  });
+  fetch("/tiles/12/3021/1755.png").then((r) => { if (r.headers.get("X-Tile") === "offline") $("#mapOffline").classList.remove("hidden"); }).catch(() => {});
+}
+$("#mapExpand").onclick = () => toggleMapFull();
+function toggleMapFull(force) {
+  const p = $("#mapPanel"), on = force ?? !p.classList.contains("full");
+  p.classList.toggle("full", on); $("#mapExpand").textContent = on ? "Close" : "Expand"; if (M.zc) M.zc();
+  setTimeout(() => { if (!M.map) return; M.map.invalidateSize({ animate: false }); focusView(false); }, 60);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#mapPanel").classList.contains("full")) toggleMapFull(false); });
 async function renderMap() {
-  const m = await api("/api/map");
-  const W = 380, H = 420;
-  const lats = m.dmas.map((d) => d.centroid_lat), lons = m.dmas.map((d) => d.centroid_lon);
-  const la0 = Math.min(...lats) - 0.012, la1 = Math.max(...lats) + 0.012, lo0 = Math.min(...lons) - 0.012, lo1 = Math.max(...lons) + 0.045;
-  const X = (lon) => 10 + ((lon - lo0) / (lo1 - lo0)) * (W - 20), Y = (lat) => H - 10 - ((lat - la0) / (la1 - la0)) * (H - 20);
-  const col = (d) => (["stale", "offline"].includes(d.feed) ? "#f04438" : d.band === "high" ? "#12b76a" : d.band === "medium" ? "#f79009" : "#f04438");
-  const polys = m.polygons.map((f) => `<polygon points="${f.geometry.coordinates[0].map(([lo, la]) => `${X(lo)},${Y(la)}`).join(" ")}" fill="#1d63ed12" stroke="#84adff"/>`).join("");
-  const sites = m.sites.map((s) => `<rect x="${X(s.lon) - 3}" y="${Y(s.lat) - 3}" width="6" height="6" rx="1.5" fill="#ee46bc"><title>${esc(s.name)} (${esc(s.site_type)})</title></rect>`).join("");
-  const reps = m.reports.map((r) => `<circle cx="${X(r.lon)}" cy="${Y(r.lat)}" r="2.2" fill="#7a5af8" opacity="${r.dup ? 0.35 : 0.9}"/>`).join("");
-  const dmas = m.dmas.map((d) => { const r = 6 + (d.score / 100) * 14; return `<g class="mdma" data-dma="${esc(d.dma_id)}" style="cursor:pointer"><circle cx="${X(d.centroid_lon)}" cy="${Y(d.centroid_lat)}" r="${r}" fill="${col(d)}26" stroke="${col(d)}" stroke-width="${S.sel === d.dma_id ? 3 : 1.5}" ${["stale", "offline"].includes(d.feed) ? 'stroke-dasharray="3 2"' : ""}/>
-    <text x="${X(d.centroid_lon) + r + 3}" y="${Y(d.centroid_lat) + 3}" fill="#344054" font-size="10" font-weight="500">${d.rank}. ${esc(d.dma_id.slice(4))} · ${fmt(d.score)}</text><title>${esc(d.name)}: ${esc(d.hypotheses.join(", "))}</title></g>`; }).join("");
-  $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}">${polys}${sites}${reps}${dmas}</svg>`;
-  document.querySelectorAll(".mdma").forEach((g) => g.onclick = () => { S.sel = g.dataset.dma; renderQueue(S.queue); loadDetail(S.sel); renderMap(); });
+  initMap(); if (!M.map) return;
+  const data = await api("/api/map"), raw = JSON.stringify(data);
+  if (raw === M.raw) return;
+  M.raw = raw; M.data = data; drawMap();
+}
+const isFull = () => $("#mapPanel").classList.contains("full");
+function focusView(animate) {
+  const m = M.data; if (!M.map || !m) return;
+  M.map.stop(); M.map.invalidateSize({ animate: false });
+  const sd = m.dmas.find((d) => d.dma_id === S.sel);
+  if (isFull() || !sd) {
+    M.map.fitBounds(L.latLngBounds(m.dmas.map((d) => [d.centroid_lat, d.centroid_lon])).pad(0.1), { animate: false });
+    $("#mapNote").textContent = `All ${m.dmas.length} districts`;
+  } else {
+    if (animate) M.map.flyTo([sd.centroid_lat, sd.centroid_lon], 15, { duration: 0.7 }); else M.map.setView([sd.centroid_lat, sd.centroid_lon], 15, { animate: false });
+    $("#mapNote").textContent = `Around ${sd.name}`;
+  }
+}
+function dmaTip(d, rc) {
+  return `<div class="mtip"><div class="mt-h">${d.rank}. ${esc(d.name)}</div><div class="mt-s">${esc(d.dma_id)} · priority <b>${fmt(d.score)}</b> · <span style="color:${BAND[d.band]}">${esc(d.band)} ${fmt(d.confidence, 2)}</span></div>
+    <div class="mt-a">${esc(d.action)}</div>
+    ${d.cost_tk_day ? `<div class="mt-m">${tk(d.cost_tk_day)} a day while it waits</div>` : ""}
+    <div class="mt-s">${rc ? `${rc.unique} report${rc.unique === 1 ? "" : "s"} from different people${rc.total > rc.unique ? `, ${rc.total - rc.unique} echo${rc.total - rc.unique > 1 ? "es" : ""} ignored` : ""}` : "no citizen reports"}${d.critical_near.length ? ` · near ${esc(d.critical_near.join(", "))}` : ""}</div>
+    ${d.review_required ? `<div class="mt-w">Review required before dispatch</div>` : ""}${["stale", "offline"].includes(d.feed) ? `<div class="mt-w">Feed ${esc(d.feed)}: rank frozen, confidence capped</div>` : ""}${d.ood.length ? `<div class="mt-o">Unfamiliar input: ${esc(d.ood.join(", "))}</div>` : ""}</div>`;
+}
+function drawMap() {
+  const m = M.data; if (!M.map || !m) return;
+  Object.values(M.groups).forEach((g) => g.clearLayers());
+  const poly = Object.fromEntries(m.polygons.map((f) => [f.properties.dma_id, f]));
+  const byId = Object.fromEntries(m.dmas.map((d) => [d.dma_id, d]));
+  const tipOpt = { sticky: true, direction: "top", offset: [0, -8], className: "mtipwrap", opacity: 1 };
+  m.dmas.slice().sort((a, b) => a.score - b.score).forEach((d) => {
+    const sel = S.sel === d.dma_id, stale = ["stale", "offline"].includes(d.feed);
+    const style = { color: sel ? "#0d0d0d" : BAND[d.band], weight: sel ? 3 : 1.6, dashArray: stale ? "6 5" : null,
+      fillColor: prio(d.score), fillOpacity: 0.16 + 0.42 * (d.score / 100) };
+    const shape = poly[d.dma_id]
+      ? L.geoJSON(poly[d.dma_id], { style: () => style })
+      : L.circle([d.centroid_lat, d.centroid_lon], { radius: Math.max(380, Math.min(720, Math.sqrt(d.population_est) * 2.6)), ...style, fillOpacity: style.fillOpacity * 0.8 });
+    shape.bindTooltip(dmaTip(d, m.report_counts[d.dma_id]) + `<div class="mt-f">${poly[d.dma_id] ? "Boundary from the data pack" : "Approximate area: no boundary in the data pack"}</div>`, tipOpt);
+    shape.on("click", () => selectDma(d.dma_id));
+    if (M.on.areas) M.groups.areas.addLayer(shape);
+    const top = d.rank <= 3;
+    const icon = L.divIcon({ className: "mkwrap", iconSize: null,
+      html: `<div class="mk ${top ? "top" : ""} ${sel ? "sel" : ""}"><i style="background:${BAND[d.band]}"></i><b>${d.rank}</b><span>${esc(d.dma_id.slice(4))}</span><em>${fmt(d.score)}</em></div>` });
+    const mk = L.marker([d.centroid_lat, d.centroid_lon], { icon, zIndexOffset: sel ? 2000 : 1000 - d.rank, riseOnHover: true })
+      .bindTooltip(dmaTip(d, m.report_counts[d.dma_id]), tipOpt).on("click", () => selectDma(d.dma_id));
+    M.groups.badges.addLayer(mk);
+  });
+  const sd = byId[S.sel];
+  if (sd) {
+    M.groups.ring.addLayer(L.circle([sd.centroid_lat, sd.centroid_lon], { radius: m.impact_radius_m, color: "#ec4899", weight: 1.4, dashArray: "3 5", fill: false, interactive: false }));
+    M.groups.ring.addLayer(L.marker([sd.centroid_lat + m.impact_radius_m / 111320, sd.centroid_lon], { interactive: false,
+      icon: L.divIcon({ className: "mkwrap", iconSize: null, html: `<div class="ringlbl">${m.impact_radius_m} m impact radius</div>` }) }));
+    if (M.lastSel !== S.sel && M.fitted) { M.lastSel = S.sel; if (!isFull()) focusView(true); }
+  }
+  if (M.on.sites) m.sites.forEach((s) => M.groups.sites.addLayer(L.marker([s.lat, s.lon], { zIndexOffset: 500,
+    icon: L.divIcon({ className: "mkwrap", iconSize: null, html: `<div class="site s-${esc(s.site_type)}">${SITE_LETTER[s.site_type] || "•"}</div>` }) })
+    .bindTooltip(`<div class="mtip"><div class="mt-h">${esc(s.name)}</div><div class="mt-s">${esc(s.site_type)} in ${esc(s.dma_id)}. A loss within ${m.impact_radius_m} m raises the district's impact score.</div></div>`, tipOpt)));
+  if (M.on.reports) m.reports.forEach((r) => M.groups.reports.addLayer(L.circleMarker([r.lat, r.lon], {
+    radius: r.dup ? 4 : 5.5, color: "#7c5cff", weight: 1.6, fillColor: r.placed_by === "gps" ? "#7c5cff" : "#fff", fillOpacity: r.dup ? 0.25 : 0.9, opacity: r.dup ? 0.45 : 1 })
+    .bindTooltip(`<div class="mtip"><div class="mt-h">${esc(r.report_id)} · ${esc(r.channel || "")}</div><div class="mt-q">${esc(r.text || "")}</div>
+      <div class="mt-s">${esc((r.ts || "").slice(11, 16))} UTC · ${esc(r.symptoms.join(", ") || "no symptom found")}</div>
+      <div class="mt-f">${r.placed_by === "gps" ? "Placed by GPS" : "No GPS: placed at the landmark it mentions"}${r.dup ? ` · echo of ${esc(r.dup_of)}, counted once` : ""}</div></div>`, tipOpt)));
+  if (M.on.crews) {
+    const crewById = Object.fromEntries(m.crews.map((c) => [c.crew_id, c]));
+    m.routes.forEach((r) => { const c = crewById[r.crew_id], d = byId[r.dma_id]; if (!c || !d) return;
+      M.groups.routes.addLayer(L.polyline([[c.lat, c.lon], [d.centroid_lat, d.centroid_lon]], { color: "#0d0d0d", weight: 1.8, dashArray: "2 6", lineCap: "round", opacity: 0.8 })
+        .bindTooltip(`<div class="mtip"><div class="mt-h">Proposed: ${esc(c.crew_name)} → ${esc(d.name)}</div><div class="mt-s">Stop for rank ${r.rank}. ${esc(r.status)}${r.review_required ? " · review first" : ""}</div></div>`, tipOpt)); });
+    m.crews.forEach((c) => M.groups.crews.addLayer(L.marker([c.lat, c.lon], { zIndexOffset: 400,
+      icon: L.divIcon({ className: "mkwrap", iconSize: null, html: `<div class="crew ${c.usable ? "on" : ""}">${esc(c.crew_id.replace("CREW-", ""))}</div>` }) })
+      .bindTooltip(`<div class="mtip"><div class="mt-h">${esc(c.crew_name)}</div><div class="mt-s">${esc((c.crew_type || "").replace(/_/g, " "))} · ${esc(c.status)}${c.usable ? " · on shift now" : ""}</div><div class="mt-f">Base shown at home zone ${esc(c.base_zone)} (approximate)</div></div>`, tipOpt)));
+  }
+  if (!M.fitted) { M.fitted = true; M.lastSel = S.sel; focusView(false); if (HASH.map === "full") toggleMapFull(true); }
 }
 
 // ------------------------------------------------------------------ ingest

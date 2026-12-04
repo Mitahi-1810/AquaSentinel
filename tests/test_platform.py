@@ -66,12 +66,17 @@ def test_scenario_b_report_flood_verification_first(client):
     assert "report_driven_unverified" in it["hypotheses"]
     assert it["action"] == "field_verify" and it["review_required"]
     assert it["confidence"] <= 0.55
-    reps = client.get(f"/api/dma/DMA-DHN-003").json()["roles"]["reports"]
-    assert reps["n_reports_24h"] == 10 and reps["n_unique"] <= 5 and reps["amplified"]
+    detail = client.get("/api/dma/DMA-DHN-003").json()
+    reps = detail["roles"]["reports"]
+    reasons = [r["dup_reason"] or "" for r in detail["reports"]]
+    assert reps["n_reports_24h"] == 10 and reps["n_unique"] == 4 and reps["amplified"]
+    assert reasons.count("explicit duplicate_of") == 4
+    assert sum(reason.startswith("same-incident social echo") for reason in reasons) == 2
 
 
 def test_scenario_c_stale_degraded_and_frozen(client):
-    before = item(client, "DMA-GUL-014")
+    previous = {row["dma_id"]: row for row in client.get("/api/queue").json()["items"]}
+    before = previous["DMA-GUL-014"]
     client.post("/api/scenarios/C/replay")
     gul, mdp, dhn = item(client, "DMA-GUL-014"), item(client, "DMA-MDP-007"), item(client, "DMA-DHN-003")
     assert gul["feed_status"] == "stale" and mdp["feed_status"] == "offline" and dhn["feed_status"] == "live"
@@ -79,7 +84,15 @@ def test_scenario_c_stale_degraded_and_frozen(client):
     assert gul["frozen"] and gul["priority_score"] == before["priority_score"]
     assert gul["action"] == "sensor_check"
     q = client.get("/api/queue").json()
-    assert q["global_ingest_status"] == "degraded" and set(q["degraded_dmas"]) >= {"DMA-GUL-014", "DMA-MDP-007"}
+    affected = {"DMA-GUL-014", "DMA-MDP-007"}
+    assert q["global_ingest_status"] == "degraded" and set(q["degraded_dmas"]) == affected
+    for row in q["items"]:
+        old = previous[row["dma_id"]]
+        assert row["rank"] == old["rank"] and row["priority_score"] == old["priority_score"]
+        if row["dma_id"] in affected:
+            assert row["confidence"] < old["confidence"]
+        else:
+            assert row["confidence"] == old["confidence"] and row["action"] == old["action"]
 
 
 def test_scenario_d_multi_cause(client):
@@ -99,6 +112,8 @@ def test_scenario_e_case_closed_and_rank_refresh(client):
     case = next(c for c in client.get("/api/cases").json() if c["wo_id"] == "WO-8831")
     assert case["status"] == "closed"
     audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
+    assert any(a["entity_type"] == "case" and a["entity_id"] == case["case_id"] and
+               a["to_status"] == "closed" for a in audit)
     assert any(a["entity_type"] == "work_order" and a["to_status"] == "closed" for a in audit)
 
 

@@ -459,3 +459,64 @@ def test_handled_district_leaves_queue_until_new_readings(client):
     time.sleep(1.1)
     client.post("/api/reset")  # fresh readings arrive: the district is judged again
     assert gul()["handled"] is None
+
+
+def _wait(pred, timeout=20):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if pred():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def test_live_night_feeds_real_records_and_reset_puts_everything_back(client):
+    base_reports = len(client.get("/api/reports").json()["reports"])
+    assert client.get("/api/live").json()["running"] is False
+    st = client.post("/api/live/start?speed=10").json()
+    assert st["running"] is True and st["total"] >= 0
+    assert _wait(lambda: not client.get("/api/live").json()["running"], 40)
+    feed = client.get("/api/live").json()["recent"]
+    kinds = {e["kind"] for e in feed}
+    assert {"report", "meter", "sensor"} <= kinds
+    reports = [e for e in feed if e["kind"] == "report"]
+    assert len(reports) == 10 and all(e["text"].startswith("New complaint") for e in reports)
+    assert any("counted once" in e["text"] for e in reports)  # echoes of the same complaint are not double counted
+    assert item(client, "DMA-MDP-007")["feed_status"] in ("stale", "offline")
+    # a person acting on a case lands on the feed too
+    client.post("/api/cases", json={"dma_id": "DMA-UTT-011"}, headers=H)
+    assert any(e["kind"] == "case" and e.get("dma_id") == "DMA-UTT-011" for e in client.get("/api/live").json()["recent"])
+    # reset: the live run stops, the feed starts over with one message, and the data is back at baseline
+    r = client.post("/api/reset")
+    assert r.status_code == 200
+    after = client.get("/api/live").json()
+    assert after["running"] is False and [e["kind"] for e in after["recent"]] == ["reset"]
+    assert item(client, "DMA-MDP-007")["feed_status"] not in ("stale", "offline")
+    assert len(client.get("/api/reports").json()["reports"]) == base_reports
+
+
+def test_stream_sends_history_then_resumes_from_last_event_id(client):
+    first = client.get("/api/live").json()["recent"]
+    assert [e["kind"] for e in first] == ["reset"]
+    client.post("/api/cases", json={"dma_id": "DMA-UTT-011"}, headers=H)
+    with client.stream("GET", "/api/stream?max_events=1") as s:  # fresh page: history, hello, then waits for news
+        client.post("/api/live/stop")
+        body = "".join(s.iter_text())
+    assert body.index('"kind": "reset"') < body.index('"kind": "case"') < body.index("event: hello")
+    case_id = max(e["id"] for e in client.get("/api/live").json()["recent"] if e["kind"] == "case")
+    with client.stream("GET", "/api/stream?max_events=1", headers={"Last-Event-ID": str(case_id)}) as s:
+        body = "".join(s.iter_text())
+    assert '"kind": "reset"' not in body and '"kind": "case"' not in body  # nothing the browser already has
+    assert "Live night paused" in body
+
+
+def test_one_district_is_either_a_trip_or_a_desk_check_never_both(client):
+    for sid in ("A", "B"):
+        client.post(f"/api/scenarios/{sid}/replay")
+        coord = client.get("/api/inbox", headers=H).json()
+        desk = client.get("/api/inbox", headers={"X-Actor": "Analyst-1", "X-Actor-Role": "nrw_analyst"}).json()
+        trips = {t["dma_id"] for t in coord["tasks"] if t["kind"] == "trip"}
+        checks = {t["dma_id"] for t in desk["tasks"]}
+        assert not trips & checks
+        flagged = {i["dma_id"] for i in client.get("/api/queue").json()["items"] if i["needs_check"]}
+        assert flagged == checks  # the hero's "check first" count is the analyst's desk

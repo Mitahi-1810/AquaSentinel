@@ -6,7 +6,7 @@ const fmt = (n, d = 0) => (n === null || n === undefined ? "–" : Number(n).toF
 const actor = () => { const [role, name] = $("#actorSel").value.split("|"); return { role, name }; };
 const FACTOR_LABEL = { loss_likelihood: "Loss likelihood", impact: "Impact", citizen_signal: "Citizen signal", hydraulic_stress: "Hydraulic stress", urgency: "SLA / WO urgency" };
 const HYP = { physical_loss: "possible leak", billing_artifact: "billing error, not a leak", demand_surge: "hot-weather demand", report_driven_unverified: "complaints only, check first", stale_pressure_feed: "sensor silent", no_significant_pattern: "nothing unusual" };
-const SURE_TXT = { high: "very likely", medium: "fairly likely", low: "unsure" };
+const SURE_TXT = { high: "very sure", medium: "fairly sure", low: "not sure" };
 const STATUS_TXT = { new: "Open, nobody sent yet", assigned: "Crew sent, waiting for them to accept", acknowledged: "Crew accepted", in_progress: "Crew working on site",
   escalated: "Help requested", resolved: "Work finished", false_positive: "Not a leak", closed: "Closed" };
 const ME = { role: "coordinator", name: "", can: [], why_not: {} };
@@ -41,7 +41,7 @@ $("#actorSel").onchange = async () => {
 function renderTop(q) {
   const asof = new Date(q.as_of);
   const local = new Date(asof.getTime() + 6 * 3600e3).toISOString().slice(11, 16);
-  $("#clock").innerHTML = `Data ${esc(q.as_of.slice(0, 10))} · ${local} Dhaka`; $("#clock").title = `${q.as_of} UTC`;
+  $("#clock").innerHTML = `Readings to ${local}`; $("#clock").title = `Latest reading in the console: ${q.as_of.slice(0, 10)} ${local} Dhaka time (${q.as_of} UTC)`;
   const mode = q.mode || "normal";
   $("#modeBadge").className = "badge " + mode; $("#modeBadge").textContent = mode.replace(/_/g, " ").toUpperCase();
   const rs = q.role_status || {};
@@ -63,7 +63,7 @@ const tk = (n) => (n == null ? "–" : "Tk " + Math.round(n).toLocaleString("en-
 const kl = (n) => (n == null ? "–" : Math.round(n).toLocaleString("en-IN"));
 function renderKpis(q) {
   const c = q.city || {}, items = q.items || [];
-  const live = items.filter((i) => !i.handled), top = live[0], review = live.filter((i) => i.review_required).length;
+  const live = items.filter((i) => !i.handled), top = live[0], review = live.filter((i) => i.needs_check ?? i.review_required).length;
   const nDone = items.length - live.length;
   const waitTk = live.reduce((a, i) => a + (((i.economics || {}).event || {}).cost_of_waiting_tk_day || 0), 0);
   const degraded = (q.degraded_dmas || []).length;
@@ -86,7 +86,7 @@ function renderKpis(q) {
     <div class="kpi"><div class="k">Water lost to active events</div><div class="v">${kl(c.event_excess_kl_day)}<small>kL / day</small></div><div class="s">above each district's own baseline</div></div>
     <div class="kpi"><div class="k">Enough water for</div><div class="v">${kl(c.people_equivalent)}<small>people</small></div><div class="s">at 150 litres per person per day</div></div>
     <div class="kpi"><div class="k">Non-revenue water</div><div class="v">${c.nrw_pct ?? "–"}<small>%</small></div><div class="s">${kl(c.nrw_kl_day)} of ${kl(c.system_input_kl_day)} kL/day not billed</div></div>
-    <div class="kpi"><div class="k">Unclear, check first</div><div class="v">${review}<small>of ${items.length}</small></div><div class="s">${degraded ? `${degraded} with late or missing data` : "nobody is sent until a person checks"}</div></div>`;
+    <div class="kpi"><div class="k">Unclear, check first</div><div class="v">${review}<small>of ${items.length}</small></div><div class="s">${degraded ? `${degraded} with late or missing data` : review ? "with the NRW analyst; no crew goes until they check" : "nothing waiting for a desk check"}</div></div>`;
 }
 
 // ------------------------------------------------------------------ queue
@@ -104,12 +104,15 @@ const RES_TXT = { leak_repaired: "leak found and fixed", leak_found_needs_excava
 function renderQueue(q) {
   const active = q.items.filter((it) => !it.handled), done = q.items.filter((it) => it.handled);
   $("#queueMeta").textContent = `${active.length} to look at${done.length ? ` · ${done.length} done` : ""}`;
+  const prev = S.prevScore; S.prevScore = Object.fromEntries(q.items.map((it) => [it.dma_id, Math.round(it.priority_score)]));
   const card = (it) => {
+    const was = prev && prev[it.dma_id], now = Math.round(it.priority_score);
+    const delta = was != null && was !== now ? now - was : 0;
     const total = it.factors.reduce((a, f) => a + f.points, 0) || 1;
     const ev = (it.economics || {}).event || {};
-    return `<div class="qcard ${S.sel === it.dma_id ? "sel" : ""}" data-dma="${esc(it.dma_id)}">
+    return `<div class="qcard ${S.sel === it.dma_id ? "sel" : ""} ${delta ? "bump" : ""}" data-dma="${esc(it.dma_id)}">
       <div class="qtop"><span class="rank">${it.rank}</span><div><div class="qname">${esc(it.dma_name)}</div><div class="qsub">${esc(it.dma_id)}</div></div>
-      <span class="score" title="priority score out of 100">${fmt(it.priority_score)}</span></div>
+      <span class="score" title="priority score out of 100">${delta ? `<span class="delta ${delta > 0 ? "up" : "down"}">${delta > 0 ? "▲" : "▼"}${Math.abs(delta)}</span>` : ""}${fmt(it.priority_score)}</span></div>
       <div class="qaction">${esc((it.plain || {}).do || it.action_label)}</div>
       <div class="chips"><span class="conf ${it.confidence_band}" title="confidence ${fmt(it.confidence, 2)}">${SURE_TXT[it.confidence_band]}</span>${ev.cost_of_waiting_tk_day ? `<span class="chip money">${tk(ev.cost_of_waiting_tk_day)}/day</span>` : ""}${chipsFor(it)}</div>
       <div class="fbar" title="ranking factors">${it.factors.map((f) => `<div class="f-${f.factor}" style="width:${(100 * f.points) / Math.max(total, 1)}%"></div>`).join("")}</div>
@@ -285,30 +288,44 @@ function transitionDialog(c, it, to) {
     catch (e) { toast(`<b>Blocked:</b> ${esc(e.message)}`, true); }
   };
 }
+// plain words for codes that come from the data pack
+const dname = (id) => ((S.queue && S.queue.items.find((x) => x.dma_id === id)) || {}).dma_name || id || "–";
+const dhaka = (ts, withDate) => { if (!ts) return "–"; const d = new Date(new Date(ts).getTime() + 6 * 3600e3).toISOString(); return (withDate ? d.slice(5, 10).split("-").reverse().join("/") + " " : "") + d.slice(11, 16); };
+const PEOPLE = { crew_lead_night: "night crew lead", crew_lead_day: "day crew lead", zone_engineer_mirpur: "Mirpur zone engineer", zone_engineer: "zone engineer",
+  meter_audit_team: "meter audit team", nrw_analyst: "NRW analyst", coordinator: "coordinator", crew_lead: "crew lead", system: "system" };
+const plainWho = (x) => PEOPLE[x] || (x || "").replace(/_/g, " ");
+const CREW_TYPE = { acoustic_survey: "Listening survey", excavation_repair: "Dig and repair", pressure_survey: "Pressure survey", meter_audit: "Meter check" };
+const CREW_STATUS = { available: "Free", busy: "On a job", off_shift: "Off shift" };
+const CHANNEL = { social: "Social media", app: "WASA app", call_center: "Call centre", sms: "SMS", whatsapp: "WhatsApp", ward_booth: "Ward booth" };
+const LANGN = { bn: "Bangla", en: "English", mixed: "Banglish", banglish: "Banglish" };
+const METHOD = (m) => /hint/.test(m || "") ? "named in the report" : /gps/.test(m || "") ? "from GPS" : /gazetteer|landmark/.test(m || "") ? "from a landmark" : (m || "").replace(/_/g, " ");
+const AUDIT_ACT = { created: "opened the case", imported_status: "copied the status from the work-order system", transition: "moved the case" };
 async function renderCases() {
   const cs = await api("/api/cases");
-  $("#casesTable").innerHTML = `<table><tr><th>Case</th><th>DMA</th><th>Status</th><th>Owner</th><th>Sent to / assigned</th><th>Next step</th><th>WO</th><th></th></tr>${cs.map((c) => `<tr><td>${esc(c.case_id)}</td><td>${esc(c.dma_id)}</td><td><span class="chip ${c.status === "closed" ? "case" : c.status === "new" ? "" : c.status === "escalated" ? "review" : "money"}">${esc(STATUS_TXT[c.status] || c.status)}</span>${c.resolution ? `<br><span class="small muted">${esc(c.resolution)}</span>` : ""}</td><td>${esc(c.owner || "–")}</td><td>${esc(c.sent_to || "–")}<br><span class="small muted">${esc(c.assigned_to || "")}</span></td><td class="small">${esc(c.next_step || "")}</td><td>${esc(c.wo_id || "")}</td><td><button class="btn sm ghost" data-a="${esc(c.case_id)}">audit</button></td></tr>`).join("")}</table>`;
+  $("#casesTable").innerHTML = cs.length ? `<table><tr><th>District</th><th>Status</th><th>Who has it</th><th>Next step</th><th>Work order</th><th></th></tr>${cs.map((c) => `<tr><td><b>${esc(dname(c.dma_id))}</b><br><span class="small muted">${esc(c.case_id)} · ${esc(c.dma_id)}</span></td><td><span class="chip ${c.status === "closed" ? "case" : c.status === "new" ? "" : c.status === "escalated" ? "review" : "money"}">${esc(STATUS_TXT[c.status] || c.status)}</span>${c.resolution ? `<br><span class="small muted">${esc(RES_TXT[c.resolution] || c.resolution.replace(/_/g, " "))}</span>` : ""}</td><td>${esc(/^CREW-/i.test(c.assigned_to || "") ? c.assigned_to : plainWho(c.assigned_to || c.sent_to) || "nobody yet")}${c.owner ? `<br><span class="small muted">owner: ${esc(plainWho(c.owner))}</span>` : ""}</td><td class="small">${esc(c.next_step || "")}</td><td>${esc(c.wo_id || "–")}</td><td><button class="btn sm ghost" data-a="${esc(c.case_id)}" title="Show every step on this case">History</button></td></tr>`).join("")}</table>` : `<div class="allclear">No cases yet. A case opens when someone acts on a district.</div>`;
   document.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => { S.auditFor = b.dataset.a; renderAudit(); });
   renderAudit();
 }
 async function renderAudit() {
   const rows = S.auditFor ? await api(`/api/cases/${S.auditFor}/audit`) : await api("/api/audit?limit=80");
-  $("#auditFor").innerHTML = S.auditFor ? `${esc(S.auditFor)} <a href="#" id="auditAll">show all</a>` : "(all, newest first)";
+  $("#auditFor").innerHTML = S.auditFor ? `${esc(S.auditFor)} only · <a href="#" id="auditAll">show all</a>` : "every case, newest first";
   if ($("#auditAll")) $("#auditAll").onclick = (e) => { e.preventDefault(); S.auditFor = null; renderAudit(); };
-  $("#auditList").innerHTML = `<div class="timeline">${rows.map((r) => `<div class="tl"><div class="t">${esc(r.ts)}${r.sim_ts ? ` · sim ${esc(r.sim_ts)}` : ""} · ${esc(r.actor)} (${esc(r.actor_role)})</div>
-    <b>${esc(r.entity_type)} ${esc(r.entity_id)}</b>: ${esc(r.action)} ${r.from_status || r.to_status ? `<b>${esc(r.from_status || "∅")} → ${esc(r.to_status || "")}</b>` : ""}
-    <div class="small muted">${esc(Object.entries(r.details || {}).filter(([k, v]) => v !== null && v !== "" && v !== false).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · "))}</div></div>`).join("")}</div>`;
+  const who = (r) => r.actor_role === "system" ? "System (data import)" : `${r.actor} · ${plainWho(r.actor_role)}`;
+  $("#auditList").innerHTML = rows.length ? `<div class="timeline">${rows.map((r) => `<div class="tl"><div class="t" title="${esc(r.ts)} UTC">${esc(dhaka(r.ts, true))} Dhaka · ${esc(who(r))}</div>
+    ${esc(r.entity_id)}: ${esc(AUDIT_ACT[r.action] || r.action.replace(/_/g, " "))}${r.to_status && r.action !== "created" ? ` <b>→ ${esc(STATUS_TXT[r.to_status] || r.to_status)}</b>` : ""}
+    <div class="small muted">${esc(Object.entries(r.details || {}).filter(([k, v]) => v !== null && v !== "" && v !== false && !["wo_status"].includes(k)).map(([k, v]) => `${k.replace(/_/g, " ").replace("wo id", "work order").replace("assignee role", "with")}: ${typeof v === "object" ? JSON.stringify(v) : plainWho(String(v)).replace(/_/g, " ")}`).join(" · "))}</div></div>`).join("")}</div>` : `<div class="small muted">Nothing recorded yet.</div>`;
 }
 
 // ------------------------------------------------------------------ reports
 function reportsTable(rows, compact) {
-  if (!rows.length) return `<div class="small muted">None.</div>`;
-  return `<table><tr><th>ID</th><th>Time</th><th>Ch.</th><th>Text</th><th>Lang (label→detected)</th><th>Symptoms</th>${compact ? "" : "<th>DMA (method)</th>"}<th>Dedup</th></tr>${rows.map((a) => `<tr class="${a.dup_of ? "dup" : ""}">
-    <td>${esc(a.report_id)}</td><td class="small">${esc(a.ts.slice(5, 16).replace("T", " "))}</td><td>${esc(a.channel)}</td><td>${esc(a.text)}</td>
-    <td class="small">${esc(a.language)}${a.language_mislabelled ? ` → <b class="warn-t">${esc(a.language_detected)}</b>` : ""}<br><span class="muted">${esc(a.language_reason)}</span></td>
-    <td class="small">${esc(a.symptoms.join(", ") || "–")}${a.negated && a.negated.length ? `<br><span class="muted">negated: ${esc(a.negated.join(","))}</span>` : ""}</td>
-    ${compact ? "" : `<td class="small">${esc(a.dma_id || "UNRESOLVED")}<br><span class="muted">${esc(a.location.method)} (${fmt(a.location.confidence, 2)})</span>${a.location.needs_review ? `<br><span class="warn-t">needs review</span>` : ""}</td>`}
-    <td class="small">${a.dup_of ? `dup of ${esc(a.dup_of)}<br><span class="muted">${esc(a.dup_reason)}</span>` : "unique"}</td></tr>`).join("")}</table>`;
+  if (!rows.length) return `<div class="small muted">No reports yet.</div>`;
+  const L = (x) => LANGN[x] || x;
+  return `<table><tr><th>When (Dhaka)</th><th>From</th><th>What they said</th><th>Language</th><th>Problem</th>${compact ? "" : "<th>District</th>"}<th>Counted?</th></tr>${rows.map((a) => `<tr class="${a.dup_of ? "dup" : ""}">
+    <td class="small">${esc(dhaka(a.ts, true))}<br><span class="muted">${esc(a.report_id)}</span></td><td class="small">${esc(CHANNEL[a.channel] || a.channel)}</td><td>${esc(a.text)}</td>
+    <td class="small">${esc(L(a.language_detected || a.language))}${a.language_mislabelled ? `<br><span class="warn-t" title="${esc(a.language_reason)}">tagged ${esc(L(a.language))}, fixed</span>` : ""}</td>
+    <td class="small">${esc(a.symptoms.map((x) => x.replace(/_/g, " ")).join(", ") || "–")}${a.negated && a.negated.length ? `<br><span class="muted">says not: ${esc(a.negated.join(", ").replace(/_/g, " "))}</span>` : ""}</td>
+    ${compact ? "" : `<td class="small">${a.dma_id ? esc(dname(a.dma_id)) : '<span class="warn-t">not placed yet</span>'}<br><span class="muted">${esc(METHOD(a.location.method))}</span>${a.location.needs_review ? `<br><span class="warn-t">a person should check</span>` : ""}</td>`}
+    <td class="small">${a.dup_of ? `<span class="muted">No, repeat of ${esc(a.dup_of.toUpperCase())}</span>` : "Yes"}</td></tr>`).join("")}</table>`;
 }
 async function renderReports() {
   const d = await api("/api/reports");
@@ -318,14 +335,14 @@ async function renderReports() {
 
 // ------------------------------------------------------------------ dispatch
 function dispatchHTML(p, full) {
-  const a = p.assignments.map((x) => `<div class="conflict go"><b>${x.rank}. ${esc(x.dma_id)}</b> → ${esc(x.crew_name)} <span class="small muted">${esc(x.crew_id)} · ${esc(x.match)} match</span><br><span class="small">${esc(x.action)}</span><br><span class="small warn-t">${esc(x.status)}${x.review_required ? " · review required first" : ""}</span></div>`).join("") || `<div class="small muted">No assignments proposed.</div>`;
-  const d = p.deferred.map((x) => `<div class="small">#${x.rank} ${esc(x.dma_id)}: <span class="muted">${esc(x.reason)}</span></div>`).join("");
-  const k = p.desk_reviews.map((x) => `<div class="small">#${x.rank} ${esc(x.dma_id)} → ${esc(x.assignee)}: <span class="muted">${esc(x.action)}</span></div>`).join("");
-  return a + (d ? `<h3>Deferred by crew limits</h3>${d}` : "") + (k ? `<h3>Desk reviews</h3>${k}` : "") + `<div class="callout">Solver: ${esc(p.solver)} · objective: ${esc(p.objective)}</div>`;
+  const a = p.assignments.map((x, i) => `<div class="conflict go"><b>${i + 1}. ${esc(x.crew_name)} → ${esc(dname(x.dma_id))}</b> <span class="small muted">rank #${x.rank} · ${x.match === "exact" ? "the right kind of crew" : "nearest suitable crew"}</span><br><span class="small">${esc(x.action)}</span><br><span class="small warn-t">Waiting for the coordinator to approve${x.review_required ? ", after a person checks it" : ""}. Approve it from "Tonight".</span></div>`).join("") || `<div class="small muted">No trips proposed right now.</div>`;
+  const d = p.deferred.map((x) => `<div class="small">${esc(dname(x.dma_id))}: <span class="muted">${esc(x.reason)}</span></div>`).join("");
+  const k = p.desk_reviews.map((x) => `<div class="small">${esc(dname(x.dma_id))} → ${esc(plainWho(x.assignee))}: <span class="muted">${esc(x.action)}</span></div>`).join("");
+  return a + (d ? `<h3>Waiting for a free crew</h3>${d}` : "") + (k ? `<h3>Checked at a desk, no crew needed</h3>${k}` : "") + `<div class="callout small muted">Worked out by an optimizer (${esc(p.solver)}) that matches crew type, shift and job limits to the ranking. It only suggests; a person approves.</div>`;
 }
 function renderDispatch() {
   const p = S.queue.dispatch_plan;
-  $("#crewsTable").innerHTML = `<table><tr><th>Crew</th><th>Type</th><th>Role</th><th>Shift (UTC)</th><th>Status</th><th>On shift now</th><th>Max jobs</th></tr>${p.crews.map((c) => `<tr><td>${esc(c.crew_id)} ${esc(c.crew_name)}</td><td>${esc(c.crew_type)}</td><td>${esc(c.assignee_role)}</td><td class="small">${esc(c.shift_start.slice(11, 16))}–${esc(c.shift_end.slice(11, 16))}</td><td class="${c.status === "available" ? "ok" : "muted"}">${esc(c.status)}</td><td>${c.usable ? '<b class="ok">usable</b>' : c.on_shift ? "on shift" : "–"}</td><td>${c.max_jobs_per_shift}</td></tr>`).join("")}</table>`;
+  $("#crewsTable").innerHTML = `<table><tr><th>Crew</th><th>Does</th><th>Reports to</th><th>Shift (Dhaka)</th><th>Right now</th><th>Jobs per shift</th></tr>${p.crews.map((c) => `<tr><td><b>${esc(c.crew_name)}</b><br><span class="small muted">${esc(c.crew_id)}</span></td><td>${esc(CREW_TYPE[c.crew_type] || c.crew_type)}</td><td class="small">${esc(plainWho(c.assignee_role))}</td><td class="small">${esc(dhaka(c.shift_start))}–${esc(dhaka(c.shift_end))}</td><td class="${c.usable ? "ok" : "muted"}">${c.usable ? "<b>Free to send</b>" : esc(CREW_STATUS[c.status] || c.status)}</td><td>${c.max_jobs_per_shift}</td></tr>`).join("")}</table>`;
   $("#dispatchFull").innerHTML = dispatchHTML(p, true);
 }
 
@@ -463,10 +480,13 @@ async function renderSystem() {
       toast(`Scenario ${r.scenario} replayed`); await refresh(); renderSystem();
     } catch (e) { toast(esc(e.message), true); } finally { b.disabled = false; }
   });
-  $("#healthBox").textContent = JSON.stringify(ready, null, 1);
+  const CHK = { database: "Database", "role:temporal": "Night-flow watcher", "role:hydraulic": "Pressure watcher", "role:reports": "Complaint reader", "role:impact": "Impact ranker", "role:loss_model": "Leak model", ingest: "Data feeds" };
+  $("#healthBox").innerHTML = `<div class="${ready.status === "ready" ? "ok" : "warn-t"}"><b>${ready.status === "ready" ? "Everything is working." : "Running with parts missing. The rest carries on."}</b></div>` +
+    Object.entries(CHK).map(([k, n]) => { const v = (ready.checks || {})[k]; return v === undefined ? "" : `<div class="small">${v === "ok" ? "✓" : "✕"} ${n}${v === "ok" ? "" : `: <span class="warn-t">${esc(String(v))}</span>`}</div>`; }).join("") +
+    ((ready.checks || {}).degraded_dmas || []).map((d) => `<div class="small warn-t">Old readings: ${esc(dname(d))}</div>`).join("");
   const f = sys.faults; $("#fModel").checked = f.model_down; $("#fDb").checked = f.db_down;
   document.querySelectorAll(".fRole").forEach((c) => c.checked = f.roles_down.includes(c.value));
-  $("#eventsBox").innerHTML = ev.map((e) => `<div>${esc(e.ts.slice(11, 19))} <b>${esc(e.kind)}</b> ${esc(e.kind === "fusion_decision" ? `${e.payload.dma_id} #${e.payload.rank} ${e.payload.score} conf ${e.payload.confidence} ${e.payload.action}` : e.payload.scenario || "")}</div>`).join("");
+  $("#eventsBox").innerHTML = ev.map((e) => `<div>${esc(dhaka(e.ts))} ${e.kind === "fusion_decision" ? `ranked <b>${esc(dname(e.payload.dma_id))}</b> #${e.payload.rank}, priority ${Math.round(e.payload.score)}, ${esc(SURE_TXT[e.payload.confidence >= 0.75 ? "high" : e.payload.confidence >= 0.5 ? "medium" : "low"] || "")}` : `<b>${esc(e.kind.replace(/_/g, " "))}</b> ${esc(e.payload.scenario || "")}`}</div>`).join("") || `<div class="small muted">Nothing yet.</div>`;
 }
 // ------------------------------------------------------------------ evidence
 const BNAME = { mnf_threshold: "Night-flow threshold (+20%)", cusum: "CUSUM change detection", temporal_role: "AquaSentinel temporal role",
@@ -638,8 +658,8 @@ async function renderInbox() {
     renderTasks($("#inboxTasks"), d, "The ranked list below shows every district.");
     if ($("#undismiss")) $("#undismiss").onclick = () => { S.dismissed.clear(); sessionStorage.removeItem("dismissed"); renderInbox(); };
   } else $("#inboxBox").classList.add("hidden");
-  if (ME.role === "nrw_analyst") { $("#deskH").textContent = d.headline; $("#deskFyi").innerHTML = fyiHTML(d.fyi); renderTasks($("#deskList"), d, "Nothing unclear right now."); }
-  if (ME.role === "crew_lead") { $("#jobsH").textContent = `${d.headline.replace(".", "")}, ${$("#actorSel").selectedOptions[0].textContent.split("· ")[1] || ""}`; $("#jobsFyi").innerHTML = fyiHTML(d.fyi); renderTasks($("#jobsList"), d, "New jobs appear here as soon as the control room sends them."); drawJobsMap(d.tasks); }
+  if (ME.role === "nrw_analyst") { $("#deskH").textContent = d.headline; $("#deskFyi").innerHTML = fyiHTML(d.fyi); renderTasks($("#deskList"), d, "New unclear signals land here on their own."); }
+  if (ME.role === "crew_lead") { $("#jobsH").textContent = `${d.headline.replace(".", "")}, ${$("#actorSel").selectedOptions[0].textContent.split("· ")[1] || ""}`; $("#jobsFyi").innerHTML = fyiHTML(d.fyi); renderTasks($("#jobsList"), d, "You can leave this open. New jobs appear on their own."); drawJobsMap(d.tasks); }
 }
 async function doAct(t, a, card, btn, choice) {
   const key = `${t.kind}:${t.dma_id}`;
@@ -684,6 +704,62 @@ function drawJobsMap(tasks) {
   setTimeout(() => { J.map.invalidateSize(); if (pts.length) J.map.fitBounds(L.latLngBounds(pts).pad(pts.length > 1 ? 0.4 : 0.02), { maxZoom: 15 }); }, 50);
 }
 
+// ------------------------------------------------------------------ live activity: server-sent events, instant redraw
+const EVK = { report: "Complaint", meter: "Meter", sensor: "Sensor", case: "Case", rank: "Ranking", system: "System", fault: "Test", reset: "Reset" };
+S.feedN = 0; S.unseen = 0; S.live = false;
+function setLive(on) {
+  S.live = !!on; document.body.classList.toggle("is-live", S.live);
+  $("#liveTxt").textContent = S.live ? "Live · stop" : "Go live";
+  if (S.live) openDock(true);
+}
+function openDock(open) {
+  $("#dock").classList.toggle("collapsed", !open);
+  if (open) { S.unseen = 0; $("#dockNew").classList.add("hidden"); }
+}
+$("#dockToggle").onclick = () => openDock($("#dock").classList.contains("collapsed"));
+function addFeed(e) {
+  const f = $("#feed"), empty = f.querySelector(".feed-empty"); if (empty) empty.remove();
+  const el = document.createElement("div");
+  el.className = `ev k-${e.kind}`; if (e.dma_id) { el.dataset.dma = e.dma_id; el.title = "Show this district"; }
+  const t = new Date(e.ts); const hh = t.toLocaleTimeString("en-GB", { hour12: false });
+  el.innerHTML = `<span class="ev-k">${esc(EVK[e.kind] || e.kind)}</span><div><div class="ev-t">${esc(e.text)}</div><div class="ev-s">${hh}${e.step ? ` · update ${e.step} of ${e.total}` : ""}</div></div>`;
+  if (e.dma_id) el.onclick = () => { const b = document.querySelector('[data-tab="command"]'); if (!b.classList.contains("hidden")) b.click(); selectDma(e.dma_id); };
+  f.prepend(el); while (f.children.length > 60) f.lastChild.remove();
+  $("#dockMeta").textContent = `last update ${hh}`;
+  if ($("#dock").classList.contains("collapsed")) { S.unseen++; $("#dockNew").textContent = S.unseen; $("#dockNew").classList.remove("hidden"); }
+}
+let refreshTimer = null;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    await refresh(); renderInbox().catch(() => {});
+    if (S.tab === "command" && S.sel) loadDetail(S.sel); else if (S.tab !== "command") refreshTab();
+  }, 250);
+}
+function connectStream() {
+  const es = new EventSource("/api/stream");
+  es.addEventListener("hello", (m) => { setLive(JSON.parse(m.data).running); $("#dock").classList.remove("offline"); });
+  es.onmessage = (m) => {
+    const e = JSON.parse(m.data);
+    if (e.kind === "live") setLive(e.running);
+    if (e.kind === "reset") { $("#feed").innerHTML = ""; S.sel = null; S.dismissed.clear(); sessionStorage.removeItem("dismissed"); S.prevScore = null; }
+    if (!e.quiet) addFeed(e);
+    scheduleRefresh();
+  };
+  es.onerror = () => { $("#dock").classList.add("offline"); $("#dockMeta").textContent = "reconnecting…"; };
+}
+$("#liveBtn").onclick = async () => {
+  try { await api(S.live ? "/api/live/stop" : "/api/live/start", { method: "POST" }); }
+  catch (e) { toast(esc(e.message), true); }
+};
+$("#resetDemoBtn").onclick = async () => {
+  if (!confirm("Start over?\n\nThis clears the demo: live data, crew actions, cases and replayed scenarios all go back to the starting point.")) return;
+  const b = $("#resetDemoBtn"); b.disabled = true; b.textContent = "Resetting…";
+  try { await api("/api/reset", { method: "POST" }); S.doneOpen = false; toast("Back to the starting point."); }
+  catch (e) { toast(esc(e.message), true); } finally { b.disabled = false; b.textContent = "Reset demo"; }
+};
+connectStream();
+
 // ------------------------------------------------------------------ refresh loop
 async function refresh() {
   try {
@@ -696,7 +772,7 @@ async function refresh() {
 }
 function refreshTab() {
   const f = { cases: renderCases, reports: renderReports, dispatch: renderDispatch, ingest: renderIngest, system: renderSystem, evidence: renderEvidence, models: renderModels, desk: renderInbox, jobs: renderInbox }[S.tab];
-  if (f) f().catch((e) => toast(esc(e.message), true));
+  if (f) Promise.resolve().then(f).catch((e) => toast(esc(e.message), true));
 }
 // deep links: #dma=DMA-DHN-003&tab=cases (handy during the live demo)
 const HASH = Object.fromEntries(location.hash.slice(1).split("&").filter(Boolean).map((kv) => kv.split("=")));
@@ -704,5 +780,5 @@ if (HASH.dma) S.sel = decodeURIComponent(HASH.dma);
 if (HASH.tab) { const b = document.querySelector(`[data-tab="${HASH.tab}"]`); if (b) setTimeout(() => b.click(), 0); }
 applyRole(false).then(() => { if (S.sel) loadDetail(S.sel); });
 let lastVer = null;
-setInterval(async () => { await refresh(); if (S.queue && S.queue.data_version !== lastVer) { lastVer = S.queue.data_version; renderInbox().catch(() => {}); if (S.sel && S.tab === "command") loadDetail(S.sel); if (S.tab !== "command") refreshTab(); } }, 5000);
+setInterval(async () => { if (S.live) return; /* the stream drives updates; this poll is only a fallback */ await refresh(); if (S.queue && S.queue.data_version !== lastVer) { lastVer = S.queue.data_version; renderInbox().catch(() => {}); if (S.sel && S.tab === "command") loadDetail(S.sel); if (S.tab !== "command") refreshTab(); } }, 15000);
 refresh();

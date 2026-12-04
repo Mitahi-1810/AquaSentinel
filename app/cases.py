@@ -36,6 +36,9 @@ def audit(conn, entity_type, entity_id, action, actor, actor_role, from_status=N
                   json.dumps(details or {}, ensure_ascii=False)))
     log_event("case", "audit", entity_type=entity_type, entity_id=entity_id, action=action, actor=actor,
               actor_role=actor_role, from_status=from_status, to_status=to_status)
+    if entity_type == "case":
+        from . import live
+        live.case_event(conn, entity_id, action, actor, actor_role, from_status, to_status, details)
 
 
 def _next_id(conn):

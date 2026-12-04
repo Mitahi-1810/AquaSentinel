@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%230d0d0d'/%3E%3C/svg%3E">
 <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="/static/style.css?v=8">
+<link rel="stylesheet" href="/static/style.css?v=11">
 </head>
 <body>
 <header class="nav">
@@ -29,8 +29,9 @@
   </nav>
   <div class="nav-r">
     <label class="toggle" id="explainT" title="Tag every part of the screen with what it is and which part of the brief it answers"><span class="sw"></span>Explain</label>
-    <a class="btn ghost sm" href="/field" target="_blank" title="Phone view for crew leads, Bangla first">Field view</a>
-    <span class="clock" id="clock">-</span>
+    <button class="btn sm livebtn" id="liveBtn" title="Play a live night: complaints, meter readings and sensor alerts land one by one through the real pipeline"><span class="ldot"></span><span id="liveTxt">Go live</span></button>
+    <button class="btn ghost sm" id="resetDemoBtn" title="Start over: clears tonight's demo and returns to the starting point">Reset demo</button>
+    <span class="clock" id="clock" title="Time of the latest reading the console has">-</span>
     <span id="modeBadge" class="badge">-</span>
     <span class="actor" data-x="Users and roles · each role sees its own home and can only do its own job">
       <span class="actor-k">You are</span>
@@ -112,7 +113,7 @@
   <section id="tab-dispatch" class="tab">
     <div class="page-h"><div><h1>Crews and dispatch</h1><p>A shift-aware optimizer proposes who goes where. It never dispatches: the coordinator approves every assignment.</p></div></div>
     <div class="panel"><div class="panel-h">Crews on record</div><div id="crewsTable"></div></div>
-    <div class="panel"><div class="panel-h">Optimizer proposal <span class="muted">scipy MILP · requires coordinator approval</span></div><div id="dispatchFull"></div></div>
+    <div class="panel"><div class="panel-h">Suggested crew trips <span class="muted">a person approves each one</span></div><div id="dispatchFull"></div></div>
   </section>
 
   <section id="tab-evidence" class="tab">
@@ -171,14 +172,18 @@
         <label class="chk"><input type="checkbox" class="fRole" value="hydraulic"> Hydraulic stress</label>
         <label class="chk"><input type="checkbox" class="fRole" value="reports"> Citizen reports</label>
         <label class="chk"><input type="checkbox" class="fRole" value="impact"> Impact ranker</label>
-        <h3>Readiness</h3><pre id="healthBox" class="mono small"></pre>
+        <h3>Is everything working?</h3><div id="healthBox"></div>
       </div>
       <div class="panel"><div class="panel-h">Recent decisions</div><div id="eventsBox" class="small"></div></div>
     </div>
   </section>
 </main>
+<aside class="dock collapsed" id="dock" data-x="Live activity · every report, reading, case step and rank change as it lands">
+  <button class="dock-h" id="dockToggle"><span class="ldot"></span><b>Live activity</b><span class="dock-meta" id="dockMeta">waiting for data</span><span class="dock-new hidden" id="dockNew">0</span><span class="dock-chev">▴</span></button>
+  <div class="feed" id="feed"><div class="feed-empty">Nothing yet. Press <b>Go live</b> to play a night of incoming data, or act on a case: every step shows up here.</div></div>
+</aside>
 <div id="modal" class="modal hidden"><div class="modal-c" id="modalC"></div></div>
 <script src="/static/vendor/leaflet/leaflet.js"></script>
-<script src="/static/app.js?v=8"></script>
+<script src="/static/app.js?v=11"></script>
 </body>
 </html>

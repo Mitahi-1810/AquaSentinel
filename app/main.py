@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
-from . import cases, db, ingest, permissions, pipeline, scenarios
+from . import cases, db, ingest, live, permissions, pipeline, scenarios
 from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, MODEL_DIR, POLICY_VERSION, VAR_DIR, WATCH_INBOX
 from .db import DBUnavailable, Faults
 from .logging_setup import log_event, log_warn, setup_logging
@@ -104,6 +104,7 @@ def _watch_inbox():
 @app.on_event("startup")
 def startup():
     db.init_schema()
+    live.start_watcher()
     if not db.query("SELECT 1 FROM dma_master LIMIT 1") or os.environ.get("RESET_ON_START") == "1":
         log_event("api", "empty database: bootstrapping baseline from Data_Pack", data_pack=str(DATA_PACK))
         scenarios.bootstrap()
@@ -200,8 +201,13 @@ def _queue_payload(fresh, limit):
         c = open_cases.get(it["dma_id"])
         it["case"] = {k: c[k] for k in ("case_id", "status", "owner", "assigned_to", "sent_to", "next_step")} if c else None
     done = cases.handled()
+    from . import inbox
     for it in out["items"]:
         it["handled"] = done.get(it["dma_id"])
+        try:
+            it["needs_check"] = inbox.needs_check(it, open_cases.get(it["dma_id"]), done)
+        except Exception:
+            it["needs_check"] = bool(it.get("review_required"))
     return out
 
 
@@ -529,13 +535,74 @@ def list_scenarios():
 def replay_api(sid: str, _=Depends(admin)):
     if sid.upper() not in scenarios.SCENARIOS:
         raise HTTPException(404, "scenario must be one of A-E")
-    return scenarios.replay(sid)
+    out = scenarios.replay(sid)
+    live.publish("system", f"Scenario {out['scenario']} replayed: {out['name']}.")
+    return out
+
+
+@app.get("/api/stream")
+async def stream(request: Request, after: int = -1, max_events: int = 0,
+                 last_event_id: Optional[str] = Header(None)):
+    """Server-sent events: every report, reading, case step and rank change as it happens.
+    A reconnecting browser sends Last-Event-ID and picks up exactly where it left off."""
+    import asyncio
+    cursor = int(last_event_id) if (last_event_id or "").isdigit() else after
+
+    async def gen():
+        nonlocal cursor
+        sent = 0
+        if cursor < 0:  # a fresh page gets the recent history first, then live events
+            recent = live.last(30)
+            for ev in recent:
+                yield f"id: {ev['id']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            cursor = recent[-1]["id"] if recent else live.head()
+        yield f"retry: 2000\nevent: hello\ndata: {json.dumps(live.status())}\n\n"
+        idle = 0.0
+        while True:
+            evs = live.since(cursor)
+            for ev in evs:
+                cursor = ev["id"]
+                sent += 0 if ev.get("quiet") else 1
+                yield f"id: {ev['id']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            if max_events and sent >= max_events:
+                return
+            if evs:
+                idle = 0.0
+            else:
+                idle += 0.4
+                if idle >= 15:
+                    idle = 0.0
+                    yield ": keep-alive\n\n"
+                    if await request.is_disconnected():
+                        return
+            await asyncio.sleep(0.4)
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/live")
+def live_status():
+    return live.status() | {"recent": live.last(40)}
+
+
+@app.post("/api/live/start")
+def live_start(speed: float = 1.0, _=Depends(admin)):
+    return live.start(speed)
+
+
+@app.post("/api/live/stop")
+def live_stop(_=Depends(admin)):
+    live.publish("system", "Live night paused.")
+    return live.stop()
 
 
 @app.post("/api/reset")
 def reset_api(_=Depends(admin)):
+    live.stop()
     Faults.model_down, Faults.db_down, Faults.roles_down = False, False, set()
     r = scenarios.bootstrap()
+    live.clear()
+    live.publish("reset", "Demo reset. Everything is back to the starting point: no live data, no crew actions, no replayed scenarios.")
     return {"status": "baseline reloaded", "generated_history_rows": r["generated_history_rows"],
             "invalid_rejected": r["invalid_ingest_test"]["rejected"]}
 
@@ -565,7 +632,11 @@ def set_faults(body: FaultBody, _=Depends(admin)):
     if body.roles_down is not None:
         Faults.roles_down = set(body.roles_down)
     log_event("resilience", "fault state changed", faults=Faults.as_dict())
-    return Faults.as_dict()
+    f = Faults.as_dict()
+    broken = (["the loss model"] if f["model_down"] else []) + (["the database"] if f["db_down"] else []) + [f"the {r} role" for r in f["roles_down"]]
+    live.publish("fault", f"Switched off on purpose: {', '.join(broken)}. Watch the system carry on without it." if broken
+                 else "All parts are back on.")
+    return f
 
 
 @app.get("/api/events")

@@ -222,8 +222,6 @@ def build(res, who):
             tasks.append(_base(it, c) | {"kind": "job", "title": it["dma_name"], "buttons": step, "choices": OUTCOMES,
                                           "bn": it["explanation"]["text_bn"], "lat": d.get("centroid_lat"), "lon": d.get("centroid_lon"),
                                           "waiting": "Waiting for the control room to send help." if c["status"] == "escalated" else None})
-        if not tasks:
-            fyi.append("No jobs for your crew right now. New jobs appear here as soon as the control room sends them.")
 
     tk = sum(t["money"]["tk_day"] for t in tasks if t["kind"] in ("trip", "escalation"))
     return {"me": permissions.me(who), "tasks": tasks, "fyi": fyi, "headline": _headline(role, tasks, tk)}
@@ -232,8 +230,14 @@ def build(res, who):
 def _desk_item(it, c):
     if c and c["status"] not in ("new",):
         return False
+    # An unfamiliar input on its own is a model-care note for the analyst (Model tab), not a reason to hold a crew trip.
     return (it["review_required"] or it["action"] in DESK_ACTIONS or "billing_artifact" in it["hypotheses"]
-            or "report_driven_unverified" in it["hypotheses"] or bool(it.get("ood")))
+            or "report_driven_unverified" in it["hypotheses"])
+
+
+def needs_check(it, case, done):
+    """One rule for 'a person should check this first', shared by the desk, the coordinator's note and the hero."""
+    return it["dma_id"] not in done and _desk_item(it, case)
 
 
 def _desk_question(it):

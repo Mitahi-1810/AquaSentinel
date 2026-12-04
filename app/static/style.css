@@ -373,3 +373,39 @@ details.evidence>summary .muted{font-weight:400;font-size:12.5px;margin-left:6px
 .tick{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--hi-bg);color:var(--hi-ink);font-size:11px;font-weight:700;align-items:center;justify-content:center;flex:none;margin-top:1px}
 .mk.done{background:#f2f2f4;color:var(--mut);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .mk.done b{color:var(--hi-ink)}.mk.done::after{border-top-color:#f2f2f4}
+
+/* ---------- live: go-live button, activity dock, score flash */
+.livebtn{display:inline-flex;align-items:center;gap:8px}
+.ldot{width:8px;height:8px;border-radius:50%;background:var(--mut2);flex:none}
+body.is-live .livebtn{background:var(--lo);color:#fff;border-color:var(--lo)}
+body.is-live .livebtn .ldot{background:#fff;animation:pulse 1.4s ease-in-out infinite}
+body.is-live .dock-h .ldot{background:var(--lo);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
+.dock{position:fixed;right:20px;bottom:20px;z-index:40;width:400px;max-width:calc(100vw - 40px);background:var(--bg);border:1px solid var(--line2);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden}
+.dock-h{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;font-size:13.5px}
+.dock-h:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.dock-meta{color:var(--mut);font-size:12px;margin-left:auto}
+.dock.offline .dock-meta{color:var(--lo-ink)}
+.dock-new{background:var(--acc);color:#fff;border-radius:999px;font-size:11px;font-weight:650;padding:1px 7px}
+.dock-chev{color:var(--mut);transition:transform .2s}
+.dock:not(.collapsed) .dock-chev{transform:rotate(180deg)}
+.dock.collapsed .feed{display:none}
+.feed{max-height:min(46vh,420px);overflow:auto;border-top:1px solid var(--line);padding:6px}
+.feed-empty{padding:16px 12px;color:var(--mut);font-size:13px;line-height:1.6}
+.ev{display:grid;grid-template-columns:76px 1fr;gap:10px;padding:10px;border-radius:12px;animation:evin .45s var(--ease)}
+.ev[data-dma]{cursor:pointer}.ev[data-dma]:hover{background:var(--bg2)}
+.ev+.ev{border-top:1px solid var(--line)}
+@keyframes evin{from{opacity:0;transform:translateY(-8px);background:var(--acc-bg)}to{opacity:1;transform:none}}
+.ev-k{align-self:start;justify-self:start;font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--bg3);color:var(--ink2);white-space:nowrap}
+.k-report .ev-k{background:var(--vio-bg);color:var(--vio)}
+.k-meter .ev-k{background:var(--acc-bg);color:var(--acc-ink)}
+.k-sensor .ev-k,.k-fault .ev-k{background:var(--me-bg);color:var(--me-ink)}
+.k-case .ev-k{background:var(--hi-bg);color:var(--hi-ink)}
+.k-rank .ev-k{background:var(--ink);color:#fff}
+.ev-t{font-size:13px;line-height:1.5;color:var(--ink)}
+.ev-s{font-size:11.5px;color:var(--mut);margin-top:3px}
+.qcard.bump{animation:bump 1.6s var(--ease)}
+@keyframes bump{0%{box-shadow:0 0 0 2px var(--acc);background:var(--acc-bg)}100%{box-shadow:0 0 0 0 transparent}}
+.delta{font-family:var(--font);font-size:11px;font-weight:650;margin-right:6px;vertical-align:middle;letter-spacing:0}
+.delta.up{color:var(--lo-ink)}.delta.down{color:var(--hi-ink)}
+@media (prefers-reduced-motion:reduce){.ev,.qcard.bump,.ldot{animation:none!important}}

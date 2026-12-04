@@ -308,3 +308,13 @@ def test_field_view_and_outcome_feedback(client):
     assert oc["leak_found"] >= 1 and oc["hit_rate"] is not None
     trail = client.get(f"/api/cases/{cid}/audit").json()
     assert any(a["actor"] == "CREW-N1" and a["to_status"] == "resolved" for a in trail)
+
+
+@pytest.mark.parametrize("order", [("B", "C"), ("C", "B")])
+def test_b_and_c_together_on_same_baseline(client, order):
+    for s in order:
+        client.post(f"/api/scenarios/{s}/replay")
+    gul, mdp, dhn = (item(client, d) for d in ("DMA-GUL-014", "DMA-MDP-007", "DMA-DHN-003"))
+    assert gul["confidence_band"] == "low" and mdp["confidence_band"] == "low" and gul["frozen"] and mdp["frozen"]
+    assert dhn["action"] == "field_verify" and dhn["review_required"] and dhn["confidence"] <= 0.55
+    assert gul["rank"] == 1 and mdp["rank"] == 2 and dhn["rank"] == 3

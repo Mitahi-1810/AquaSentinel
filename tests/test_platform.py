@@ -520,3 +520,12 @@ def test_one_district_is_either_a_trip_or_a_desk_check_never_both(client):
         assert not trips & checks
         flagged = {i["dma_id"] for i in client.get("/api/queue").json()["items"] if i["needs_check"]}
         assert flagged == checks  # the hero's "check first" count is the analyst's desk
+
+
+def test_citizen_phone_numbers_are_removed_before_storage(client):
+    csv_text = ("report_id,ts,channel,text,language,landmark,dma_id_hint,lat,lon,duplicate_of\n"
+                "RPT-PII-1,2025-12-01T16:20:00Z,app,Beribadh e pani nai call 01712345678 or a@b.com,en,Beribadh,DMA-GUL-014,,,\n")
+    r = client.post("/api/ingest/citizen_reports", content=csv_text, headers=H | {"Content-Type": "text/csv"})
+    assert r.status_code == 200, r.text
+    rep = next(a for a in client.get("/api/reports").json()["reports"] if a["report_id"] == "RPT-PII-1")
+    assert "01712345678" not in rep["text"] and "a@b.com" not in rep["text"] and "[PHONE]" in rep["text"]

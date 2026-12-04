@@ -11,7 +11,7 @@ from . import db
 from .config import DATA_PACK
 from .logging_setup import log_event, log_warn
 from .metrics_prom import INGEST_ROWS
-from .util import iso, parse_ts, utcnow
+from .util import iso, parse_ts, redact, utcnow
 
 SCHEMA_DIR = DATA_PACK / "schemas"
 ENTITY_SCHEMA = {
@@ -136,7 +136,7 @@ def _insert(conn, entity, rec, source):
                       rec.get("observed_ts") or ts, now))
     elif entity == "citizen_reports":
         conn.execute("INSERT OR REPLACE INTO citizen_reports VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                     (rec["report_id"], iso(parse_ts(rec["ts"])), rec["channel"], rec["text"], rec["language"],
+                     (rec["report_id"], iso(parse_ts(rec["ts"])), rec["channel"], redact(rec["text"]), rec["language"],  # phone/email never stored
                       rec.get("landmark"), rec.get("dma_id_hint"), rec.get("lat"), rec.get("lon"),
                       rec.get("duplicate_of"), source, now))
     elif entity == "work_orders":

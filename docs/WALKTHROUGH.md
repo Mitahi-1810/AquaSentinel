@@ -63,8 +63,10 @@ That last loop is the answer to the judges' point about building a system around
 ### Top bar (always visible)
 - Tabs: Command, Cases, Reports, Crews, Evidence, Model, Data, System.
 - **Explain switch.** Turn it on and every part of the screen gets a small blue tag saying what it is and which part of the brief it answers. Use it when a judge asks "where is X?", or leave it on for the first minute of the demo.
-- Field view button: opens the crew's phone page.
-- "Data as of ... UTC · ... Dhaka": the simulation clock. All data is synthetic, and the clock is the newest timestamp in the data, so demos repeat exactly.
+- **Go live.** Plays a night of incoming data. Ten real complaints from the data pack arrive one at a time (Bangla, English, Banglish, with repeats), then a batch of meter readings, a billing batch, and two pressure sensors going quiet. Each record goes through the same intake checks as an uploaded file, so nothing is faked on screen. It takes about 35 seconds. The button turns red while it runs; press it again to stop.
+- **Reset demo.** Asks first, then puts everything back to the starting point: data, cases, crew actions and the activity list. Use it before every run-through.
+- **Live activity** (bottom right). Every complaint, reading, case step and ranking change shows up here the moment it happens, in plain words. Click a line to open that district. When the panel is folded, a blue number counts what you missed.
+- "Readings to 22:14": the time of the newest reading the console has. It moves forward when new data lands. All data is synthetic, so demos repeat exactly.
 - Green NORMAL or amber DEGRADED badge: the platform's own health in one word.
 - "Acting as" menu: switch between coordinator, crew lead and NRW analyst. Every action is recorded under the chosen person. (Brief: users and roles.)
 
@@ -183,7 +185,7 @@ A phone page for the crew lead, in Bangla by default with an English toggle. It 
 
 Each beat says what to say and where to point.
 
-1. **Set the scene (System → Reset, then Command).** "It's 10 p.m. in Dhaka. One night crew, five signals that disagree. Let me show you how a coordinator decides." Point at the stakes strip: "Right now waiting costs Tk 4,800 a day. That's the daily water of about 1,280 people."
+1. **Set the scene (Reset demo, then Tonight).** "It's 10 p.m. in Dhaka. One night crew, five signals that disagree. Let me show you how a coordinator decides." Point at the stakes strip: "Right now waiting costs Tk 4,800 a day. That's the daily water of about 1,280 people."
 2. **Teach the idea of a baseline.** Click Mohammadpur Beribadh (rank 1). Point at the night-flow chart: "Every neighbourhood is compared with its own last 28 days, never with other places. Night flow is 17% above its own normal, and the unbilled water rose with it."
 3. **Teach the four specialists.** Scroll to the role tiles: "Four specialists each look at one kind of evidence. Meters, pipes and pressure, what citizens say, and what's at stake."
 4. **Teach the referee.** Point at "Why it ranks here": "The referee is rules you can read. Every weight is on screen. You can add up the score yourself." Then the decision brief: "It's in the exact format the brief asked for, and in Bangla for the field crew."
@@ -194,6 +196,8 @@ Each beat says what to say and where to point.
 7. **Show it's better than today (Evidence tab).** "We raced it against the rule utilities use now. Same data, one day at a time. 97% of leaks found against 67%, with fewer wasted trips."
 8. **Show it doesn't break (System tab).** Switch off the loss model: fallback ranker, everything flagged for review. Switch it back on.
 9. **Close the loop (Field view, then the Model tab).** In the field view, resolve a case as "leak repaired". Open the Model tab: field labels went from 0 to 1. Click Train challenger. "The crew's answer is now a training label. The new model is tested against the live one on the same data. Here the gate blocked it because it would send crews on more wasted trips, so nothing changed. If it had passed, a person would still have to press Promote, and one click rolls it back. That's the system around the prediction." Point at the blue "unfamiliar input" chip on Mirpur-10: "And when the model sees something it was never trained on, it tells you."
+
+10. **Show it is live (Go live).** Press Go live and stop talking for ten seconds. Complaints about Dhanmondi land in the activity panel one by one: "Read as Bangla: no water. Same complaint as RPT-2001, counted once." Dhanmondi climbs the list. Then the meter readings arrive, the panel says "flow looks normal", and Dhanmondi drops back. "Ten messages, four people, flat meters. The system rose to the complaints and came back down when the meters disagreed. That's the brief's report-flood case, happening live." Then the Jatrabari billing batch: "billed use jumped, looks like a billing error, not a leak." Then two sensors go quiet and the ranks freeze. Press Reset demo when you are done.
 
 ---
 

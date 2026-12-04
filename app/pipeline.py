@@ -76,6 +76,7 @@ def compute(force=False):
             except Exception as exc:  # the economics view must never take the ranking down
                 it["economics"] = None
                 log_warn("pipeline", "economics unavailable", dma_id=dma_id, error=str(exc))
+            it["ood"] = [o["feature"] for o in ((i or {}).get("ood_features") or [])]
             it["_roles"] = {"temporal": t, "hydraulic": h, "reports": r, "impact": i}
             items.append(it)
         items.sort(key=lambda x: (-x["priority_score"], -x["confidence"]))

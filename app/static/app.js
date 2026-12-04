@@ -30,7 +30,7 @@ $("#actorSel").onchange = () => { if (S.sel) loadDetail(S.sel); };
 function renderTop(q) {
   const asof = new Date(q.as_of);
   const local = new Date(asof.getTime() + 6 * 3600e3).toISOString().slice(11, 16);
-  $("#clock").innerHTML = `Data as of ${esc(q.as_of.slice(0, 10))} · ${esc(q.as_of.slice(11, 16))} UTC · ${local} Dhaka`;
+  $("#clock").innerHTML = `Data ${esc(q.as_of.slice(0, 10))} · ${local} Dhaka`; $("#clock").title = `${q.as_of} UTC`;
   const mode = q.mode || "normal";
   $("#modeBadge").className = "badge " + mode; $("#modeBadge").textContent = mode.replace(/_/g, " ").toUpperCase();
   const rs = q.role_status || {};
@@ -54,8 +54,20 @@ function renderKpis(q) {
   const c = q.city || {}, items = q.items || [];
   const top = items[0], review = items.filter((i) => i.review_required).length;
   const degraded = (q.degraded_dmas || []).length;
+  const bad = q.mode && q.mode !== "normal";
+  $("#hero").classList.toggle("degraded", !!bad);
+  const local = q.as_of ? new Date(new Date(q.as_of).getTime() + 6 * 3600e3).toISOString().slice(11, 16) : "";
+  $("#heroEyebrow").textContent = `Dhaka network · ${items.length} districts · data as of ${local} Dhaka time`;
+  if (q.cached) {
+    $("#heroH").innerHTML = `The database is down. <span class="soft">You are looking at the last good ranking, read-only.</span>`;
+  } else if (c.cost_of_waiting_tk_day > 0 && top) {
+    $("#heroH").innerHTML = `Leaks are costing ${tk(c.cost_of_waiting_tk_day)} a day. <span class="soft">Start with ${esc(top.dma_name)}.</span>`;
+  } else if (top) {
+    $("#heroH").innerHTML = `No active loss event. <span class="soft">${esc(top.dma_name)} is still worth a look.</span>`;
+  }
+  $("#heroLead").textContent = top ? `${top.action_label}. ${degraded ? `${degraded} district${degraded > 1 ? "s are" : " is"} running on late data, so ${degraded > 1 ? "their" : "its"} confidence is capped.` : `It ranks first with ${top.confidence_band} confidence.`} The system proposes; a person approves every dispatch.` : "";
   $("#kpis").innerHTML = `
-    <div class="kpi accent"><div class="k">Cost of waiting</div><div class="v">${tk(c.cost_of_waiting_tk_day)}<small>/ day</small></div><div class="s">${c.active_events ?? 0} active loss event${c.active_events === 1 ? "" : "s"}, valued at production cost</div></div>
+    <div class="kpi"><div class="k">Cost of waiting</div><div class="v">${tk(c.cost_of_waiting_tk_day)}<small>/ day</small></div><div class="s">${c.active_events ?? 0} active loss event${c.active_events === 1 ? "" : "s"}, at production cost</div></div>
     <div class="kpi"><div class="k">Water lost to active events</div><div class="v">${kl(c.event_excess_kl_day)}<small>kL / day</small></div><div class="s">above each district's own baseline</div></div>
     <div class="kpi"><div class="k">Enough water for</div><div class="v">${kl(c.people_equivalent)}<small>people</small></div><div class="s">at 150 litres per person per day</div></div>
     <div class="kpi"><div class="k">Non-revenue water</div><div class="v">${c.nrw_pct ?? "–"}<small>%</small></div><div class="s">${kl(c.nrw_kl_day)} of ${kl(c.system_input_kl_day)} kL/day not billed</div></div>
@@ -68,6 +80,7 @@ function chipsFor(it) {
   if (it.review_required) c.push(`<span class="chip review">review required</span>`);
   if (it.frozen) c.push(`<span class="chip frozen">rank frozen ${esc((it.frozen.at || "").slice(11, 16))}Z</span>`);
   if (["stale", "offline"].includes(it.feed_status)) c.push(`<span class="chip stale">feed ${esc(it.feed_status)}</span>`);
+  if ((it.ood || []).length) c.push(`<span class="chip ood" title="Inputs outside the range the model was trained on: ${esc(it.ood.join(", "))}">unfamiliar input</span>`);
   if (it.case) c.push(`<span class="chip case">${esc(it.case.case_id)} · ${esc(it.case.status)}${it.case.owner ? " · " + esc(it.case.owner) : ""}</span>`);
   return c.join("");
 }
@@ -131,7 +144,7 @@ function econStrip(e) {
   if (!e) return `<div class="callout">Water economics unavailable for this district (temporal role has no usable history).</div>`;
   const ev = e.event, bal = e.balance, iwa = e.iwa;
   const days = ev.crew_shift_payback_h ? (ev.crew_shift_payback_h / 24) : null;
-  return `<div class="econ">
+  return `<div class="econ" data-x="Water economics · IWA water balance, cost of waiting">
     <div><div class="k">Cost of waiting</div><div class="v">${ev.cost_of_waiting_tk_day ? tk(ev.cost_of_waiting_tk_day) : "Tk 0"}</div><div class="s">per day, ${kl(ev.excess_kl_day)} kL above baseline${ev.stale_inputs ? " (stale inputs)" : ""}</div></div>
     <div><div class="k">Lost so far</div><div class="v">${kl(ev.lost_so_far_kl)} kL</div><div class="s">${ev.days_running ? `${ev.days_running} day${ev.days_running > 1 ? "s" : ""} running · ${tk(ev.lost_so_far_tk)}` : "no event running"}</div></div>
     <div><div class="k">Daily water for</div><div class="v">${kl(ev.people_equivalent)}</div><div class="s">people, at 150 L each</div></div>
@@ -147,10 +160,11 @@ function renderDetail() {
   const il = im ? [im.loss_probability != null ? `P(physical loss) = ${fmt(im.loss_probability, 3)} (LightGBM)` : "model unavailable: fallback weights",
     ...(im.model_top_factors || []).map((f) => `${f.feature}: ${f.contribution > 0 ? "+" : ""}${f.contribution}`),
     im.nrw_band_kl_day ? `loss band ${fmt(im.nrw_band_kl_day.low)}–${fmt(im.nrw_band_kl_day.high)} kL/d` : "",
-    ...(im.critical_sites || []).filter((s) => s.within_radius).map((s) => `${s.site_type} ${s.name} at ${s.distance_m} m`)].filter(Boolean) : [];
+    ...(im.critical_sites || []).filter((s) => s.within_radius).map((s) => `${s.site_type} ${s.name} at ${s.distance_m} m`),
+    ...(im.ood_features || []).map((o) => `${o.feature} = ${o.value} is outside the training range ${o.train_range[0]}–${o.train_range[1]}: treat P(loss) with care`)].filter(Boolean) : [];
   const caseObj = (d.cases || []).find((c) => c.status !== "closed");
   const maxPts = Math.max(...it.factors.map((f) => f.weight * 100));
-  const C = { nf: "#1d63ed", loss: "#f79009" };
+  const C = { nf: "#2f6bff", loss: "#e8930c" };
   $("#detail").innerHTML = `
     <div class="dhead">
       <div class="grow"><div class="kv">Rank ${it.rank} · ${esc(it.dma_id)} · zone ${esc(it.zone_code)}</div><h2>${esc(it.dma_name)}</h2>
@@ -159,7 +173,7 @@ function renderDetail() {
       <div><div class="kv">Confidence</div><span class="conf ${it.confidence_band}" style="font-size:13px;padding:4px 10px">${it.confidence_band} ${fmt(it.confidence, 2)}</span>
         <div class="small muted" style="margin-top:6px;max-width:220px">${it.confidence_caps.length ? "capped: " + esc(it.confidence_caps.join(" · ")) : esc(it.ranker)}</div></div>
     </div>
-    <div class="decision">
+    <div class="decision" data-x="Action + reason in plain words">
       <div class="kv">Recommended next step</div>
       <div class="act">${esc(it.action_label)}</div>
       ${it.review_required ? `<div class="chip review" style="margin-top:8px">Review required: ${esc(it.review_reasons.join("; "))}</div>` : `<div class="small muted" style="margin-top:6px">No review flag. Dispatch still needs a coordinator's approval.</div>`}
@@ -167,13 +181,13 @@ function renderDetail() {
     </div>
     ${econStrip(it.economics)}
     <h3>বাংলা সতর্কবার্তা <span class="muted small">Bangla alert for field staff</span> <button class="btn sm ghost" onclick="navigator.clipboard.writeText(S.detail.item.explanation.text_bn);toast('Copied')">Copy</button></h3>
-    <div class="bn">${esc(it.explanation.text_bn)}</div>
+    <div class="bn" data-x="Bangla alert for field staff">${esc(it.explanation.text_bn)}</div>
     <div class="grid2">
-      <div><h3>Why it ranks here</h3>${it.factors.map((f) => `<div class="factor"><span>${FACTOR_LABEL[f.factor]}</span><div class="meter"><div class="f-${f.factor}" style="width:${(100 * f.points) / maxPts}%"></div></div><span class="small muted num" style="white-space:nowrap">${fmt(f.value, 2)}×${f.weight} = <b style="color:var(--ink)">${fmt(f.points, 1)}</b></span></div>`).join("")}</div>
-      <div><h3>Other explanations considered</h3>${it.alternatives.map((a) => `<div class="alt"><span>${esc(a.hypothesis)}</span><div class="meter"><div style="width:${a.support * 100}%;background:var(--vio)"></div></div><span class="small muted num">${fmt(a.support, 2)}</span></div>`).join("")}</div>
+      <div data-x="Fusion · weight × signal = points"><h3>Why it ranks here</h3>${it.factors.map((f) => `<div class="factor"><span>${FACTOR_LABEL[f.factor]}</span><div class="meter"><div class="f-${f.factor}" style="width:${(100 * f.points) / maxPts}%"></div></div><span class="small muted num" style="white-space:nowrap">${fmt(f.value, 2)}×${f.weight} = <b style="color:var(--ink)">${fmt(f.points, 1)}</b></span></div>`).join("")}</div>
+      <div data-x="Competing hypotheses · loss vs billing vs demand"><h3>Other explanations considered</h3>${it.alternatives.map((a) => `<div class="alt"><span>${esc(a.hypothesis)}</span><div class="meter"><div style="width:${a.support * 100}%;background:var(--vio)"></div></div><span class="small muted num">${fmt(a.support, 2)}</span></div>`).join("")}</div>
     </div>
     <h3>Four intelligence roles, fused</h3>
-    <div class="grid4">
+    <div class="grid4" data-x="Four roles, each scored on its own, then fused">
       ${roleTile("temporal", "Temporal anomaly", t && t.available ? t : (t ? { ...t, score: 0 } : null), "score", tl)}
       ${roleTile("hydraulic", "Hydraulic stress", h, "score", hl)}
       ${roleTile("reports", "Citizen reports", rp, "score", rl)}
@@ -339,7 +353,7 @@ async function renderEvidence() {
       <div class="cell"><div class="bar"><div style="width:${(r.recall_by_size["small (4-12%)"] || 0) * 100}%"></div></div><span>${pct(r.recall_by_size["small (4-12%)"] || 0)}</span></div>
       <div class="cell"><div class="bar fa"><div style="width:${Math.min(100, r.false_alarm_rate * 100 / 0.6)}%"></div></div><span>${pct(r.false_alarm_rate)}</span></div>
       <div class="num" style="text-align:right">${tk(r.net_economic_score_tk)}</div></div>`; };
-    $("#benchBox").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+    $("#benchBox").innerHTML = `<div class="kpis cards" style="grid-template-columns:repeat(4,1fr)">
       <div class="kpi accent"><div class="k">Leaks found</div><div class="v">${pct(ours.recall)}</div><div class="s">vs ${pct(rule.recall)} for the night-flow threshold rule</div></div>
       <div class="kpi"><div class="k">Small leaks found (4–12%)</div><div class="v">${pct(ours.recall_by_size["small (4-12%)"])}</div><div class="s">vs ${pct(rule.recall_by_size["small (4-12%)"])}: the leaks rules miss</div></div>
       <div class="kpi"><div class="k">Wasted crew trips</div><div class="v">${pct(ours.false_alarm_rate)}</div><div class="s">of districts, vs ${pct(rule.false_alarm_rate)} for the rule</div></div>
@@ -355,7 +369,7 @@ async function renderEvidence() {
   $("#wbTable").innerHTML = `<table><tr><th>District</th><th class="num">System input kL/d</th><th class="num">Billed kL/d</th><th class="num">NRW kL/d</th><th class="num">NRW %</th><th class="num">UARL kL/d</th><th class="num">ILI (upper bound)</th><th class="num">Active loss kL/d</th><th class="num">Cost of waiting</th></tr>
     ${wb.rows.map((r) => `<tr><td><b>${esc(r.dma_name)}</b><br><span class="small muted">${esc(r.dma_id)}${r.basis.startsWith("baseline") ? " · billing day excluded" : ""}</span></td><td class="num">${kl(r.system_input_kl)}</td><td class="num">${kl(r.billed_metered_kl)}</td><td class="num">${kl(r.nrw_kl)}</td><td class="num">${r.nrw_pct ?? "–"}</td><td class="num">${r.uarl_kl_day ?? "–"}</td><td class="num">${r.ili_max ?? "–"} ${bandChip(r.ili_band)}</td><td class="num">${kl(r.active_event_excess_kl_day)}</td><td class="num">${r.cost_of_waiting_tk_day ? tk(r.cost_of_waiting_tk_day) : "–"}</td></tr>`).join("")}</table>
     <div class="callout">${wb.notes.map(esc).join(" ")}</div>`;
-  $("#outcomesBox").innerHTML = oc.visits_with_outcome ? `<div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:12px">
+  $("#outcomesBox").innerHTML = oc.visits_with_outcome ? `<div class="kpis cards" style="grid-template-columns:repeat(4,1fr)">
       <div class="kpi"><div class="k">Visits with an outcome</div><div class="v">${oc.visits_with_outcome}</div></div>
       <div class="kpi"><div class="k">Leak found</div><div class="v">${oc.leak_found}</div></div>
       <div class="kpi"><div class="k">No leak</div><div class="v">${oc.no_leak}</div></div>
@@ -384,6 +398,54 @@ $("#resetBtn").onclick = async () => { if (!confirm("Reset to baseline? All repl
 $("#holdoutBtn").onclick = async () => { const r = await api("/api/holdout-selftest", { method: "POST" }); $("#scenarioResult").textContent = "Holdout self-test (ground truth used offline only)\n" + r.results.map((x) => `${x.dma_id}: night flow ${x.night_flow_kl_h} (${x.nf_uplift_pct > 0 ? "+" : ""}${x.nf_uplift_pct}%) → P(loss)=${fmt(x.model_p_loss, 3)} predicted=${x.predicted} truth=${x.ground_truth} ${x.correct ? "✓" : "✗"}`).join("\n") + `\naccuracy ${r.accuracy}`; };
 $("#invalidBtn").onclick = async () => { const r = await api("/api/selftest/invalid-ingest", { method: "POST" }); $("#scenarioResult").textContent = `invalid_ingest.csv → accepted ${r.accepted}, rejected ${r.rejected}\n` + r.rejections.map((x) => `row ${x.row}: ${x.errors.join("; ")}`).join("\n"); };
 
+// ------------------------------------------------------------------ model ops
+const MROW = [["heldout_auc", "Held-out ROC-AUC", 1, 4], ["heldout_brier", "Held-out Brier (lower is better)", -1, 4], ["heldout_stale_brier", "Brier on stale-feed cases", -1, 4],
+  ["benchmark_recall", "Benchmark: leaks found", 1, 3], ["benchmark_false_alarm_rate", "Benchmark: false alarms", -1, 3], ["benchmark_net_tk", "Benchmark: net value (Tk)", 1, 0], ["field_accuracy", "Accuracy on field outcomes", 1, 3]];
+function compareTable(ch, cl) {
+  return `<table><tr><th>Test</th><th class="num">Champion</th><th class="num">Challenger</th></tr>${MROW.filter(([k]) => ch[k] != null || cl[k] != null).map(([k, n, dir, d]) => {
+    const a = ch[k], b = cl[k], cls = a == null || b == null || a === b ? "" : (b - a) * dir > 0 ? "better" : "worse";
+    const f = (v) => (v == null ? "–" : k === "benchmark_net_tk" ? tk(v) : fmt(v, d));
+    return `<tr><td>${n}</td><td class="num">${f(a)}</td><td class="num ${cls}"><b>${f(b)}</b></td></tr>`; }).join("")}</table>`;
+}
+async function renderModels() {
+  const m = await api("/api/models");
+  const ch = m.champion, cs = m.challengers || [], last = cs[0];
+  const flagged = (m.recent_predictions || []).filter((r) => (r.ood || []).length).length;
+  $("#modelTop").innerHTML = `<div class="kpis cards">
+    <div class="kpi accent"><div class="k">Live model</div><div class="v" style="font-size:20px">${esc(ch.model_version)}</div><div class="s">${ch.is_shipped ? "the model we shipped" : "promoted from a challenger"} · trained ${esc((ch.trained_at || "").slice(0, 10))}</div></div>
+    <div class="kpi"><div class="k">Predictions logged</div><div class="v">${kl(m.predictions_logged)}</div><div class="s">each with the exact inputs the model saw</div></div>
+    <div class="kpi"><div class="k">Field labels</div><div class="v">${m.labelled_outcomes}</div><div class="s">resolved cases joined to the prediction made before the visit</div></div>
+    <div class="kpi"><div class="k">Unfamiliar inputs</div><div class="v">${flagged}<small>of ${(m.recent_predictions || []).length}</small></div><div class="s">latest predictions outside the training range</div></div>
+    <div class="kpi"><div class="k">Trained on</div><div class="v">${kl((ch.trained_on || {}).simulated_episodes)}</div><div class="s">simulated episodes${(ch.trained_on || {}).field_outcomes ? ` + ${ch.trained_on.field_outcomes} field outcomes` : ""}</div></div></div>`;
+  $("#challengerBox").innerHTML = last ? `<div class="kv">${esc(last.model_version)} · trained ${esc((last.trained_at || "").replace("T", " ").slice(0, 16))} UTC on ${kl(last.trained_on.simulated_episodes)} simulated episodes + ${last.trained_on.field_outcomes} field outcomes (weight ${last.trained_on.field_outcome_weight})</div>
+    ${compareTable(last.evaluation.champion, last.evaluation.challenger)}
+    <h3>Promotion gate ${last.gate.passed ? '<span class="chip case">passed</span>' : '<span class="chip stale">blocked</span>'}</h3>
+    <div class="gate">${last.gate.checks.map((g) => `<div class="${g.ok ? "" : "no"}">${esc(g.rule)}</div>`).join("")}</div>
+    <div class="row" style="margin-top:16px">${last.model_version === ch.model_version ? '<span class="chip case">this challenger is live</span>' : `<button class="btn green" id="promoteBtn" ${last.gate.passed ? "" : "disabled"}>Promote to live</button>`}
+      <button class="btn ghost" id="rollbackBtn" ${ch.is_shipped ? "disabled" : ""}>Roll back</button></div>
+    <div class="callout">${last.gate.passed ? "The gate passed, but nothing changes until a person clicks Promote." : "The gate blocks promotion. A model that finds more leaks but sends crews on more wasted trips does not go live."} Both models are scored on the same held-out simulated set and the same benchmark districts. ${esc(last.evaluation.challenger.heldout || "")}</div>`
+    : `<div class="small muted">No challenger yet. Click Train challenger: it retrains on fresh simulated data plus every field outcome so far, then runs both models through the same tests. Takes about 20 seconds.</div>
+       <div class="row"><button class="btn ghost" id="rollbackBtn" ${ch.is_shipped ? "disabled" : ""}>Roll back</button></div>`;
+  $("#modelHistory").innerHTML = m.history.length ? `<div class="timeline">${m.history.map((r) => `<div class="tl"><div class="t">${esc(r.ts)} · ${esc(r.actor)} (${esc(r.actor_role)})</div><b>${esc(r.action.replace(/_/g, " "))}</b> ${esc(r.entity_id)}<div class="small muted">${esc(Object.entries(r.details || {}).filter(([, v]) => v != null && typeof v !== "object").map(([k, v]) => `${k}=${v}`).join(" · "))}</div></div>`).join("")}</div>`
+    : `<div class="small muted">No model changes yet. Training, promotion and rollback are written here with who did it.</div>`;
+  const rp = m.recent_predictions || [];
+  $("#predLog").innerHTML = `<table><tr><th>Time</th><th>District</th><th>Model</th><th class="num">P(loss)</th><th class="num">Score</th><th class="num">Rank</th><th>Inputs outside training range</th></tr>${rp.map((r) => `<tr><td class="small">${esc((r.ts || "").slice(11, 19))}</td><td>${esc(r.dma_id)}</td><td class="small muted">${esc(r.model_version || "fallback")}</td><td class="num">${fmt(r.p_loss, 3)}</td><td class="num">${fmt(r.score, 1)}</td><td class="num">${r.rank}</td><td>${(r.ood || []).length ? r.ood.map((o) => `<span class="chip ood">${esc(o)}</span>`).join(" ") : '<span class="muted small">none</span>'}</td></tr>`).join("")}</table>`;
+  const pb = $("#promoteBtn");
+  if (pb) pb.onclick = async () => { if (!confirm(`Promote ${last.model_version} to live? The ranking will be recomputed with it.`)) return;
+    try { await api(`/api/models/${last.model_version}/promote`, { method: "POST" }); toast("Challenger is live. Ranking recomputed."); await refresh(); renderModels(); } catch (e) { toast(`<b>Blocked:</b> ${esc(e.message)}`, true); } };
+  const rb = $("#rollbackBtn");
+  if (rb) rb.onclick = async () => { try { const r = await api("/api/models/rollback", { method: "POST" }); toast(`Rolled back to ${esc(r.active || "the shipped model")}`); await refresh(); renderModels(); } catch (e) { toast(esc(e.message), true); } };
+}
+$("#trainBtn").onclick = async () => {
+  const b = $("#trainBtn"); b.disabled = true; b.innerHTML = '<span class="spinner"></span> Training and testing…';
+  try { const r = await api("/api/models/challenger", { method: "POST" }); toast(`${esc(r.model_version)} trained in ${r.train_seconds}s · gate ${r.gate.passed ? "passed" : "blocked"}`, !r.gate.passed); renderModels(); }
+  catch (e) { toast(esc(e.message), true); } finally { b.disabled = false; b.textContent = "Train challenger"; }
+};
+
+// ------------------------------------------------------------------ explain mode: tags every part with what it is
+$("#explainT").onclick = () => { document.body.classList.toggle("explain"); localStorage.setItem("explain", document.body.classList.contains("explain") ? "1" : ""); };
+if (localStorage.getItem("explain")) document.body.classList.add("explain");
+
 // ------------------------------------------------------------------ refresh loop
 async function refresh() {
   try {
@@ -395,7 +457,7 @@ async function refresh() {
   } catch (e) { $("#banner").className = "banner red"; $("#banner").textContent = "API unreachable: " + e.message + " (retrying)"; }
 }
 function refreshTab() {
-  const f = { cases: renderCases, reports: renderReports, dispatch: renderDispatch, ingest: renderIngest, system: renderSystem, evidence: renderEvidence }[S.tab];
+  const f = { cases: renderCases, reports: renderReports, dispatch: renderDispatch, ingest: renderIngest, system: renderSystem, evidence: renderEvidence, models: renderModels }[S.tab];
   if (f) f().catch((e) => toast(esc(e.message), true));
 }
 // deep links: #dma=DMA-DHN-003&tab=cases (handy during the live demo)

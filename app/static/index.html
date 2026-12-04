@@ -4,25 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AquaSentinel · Water loss command</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%231d63ed'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%230d0d0d'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="nav">
   <div class="brand">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z" fill="#1d63ed"/><path d="M11.5 19.5a4.5 4.5 0 0 0 4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z" fill="#0d0d0d"/><path d="M11.5 19.5a4.5 4.5 0 0 0 4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
     AquaSentinel
   </div>
   <nav class="tabs" id="tabs">
     <button data-tab="command" class="active">Command</button>
     <button data-tab="cases">Cases</button>
-    <button data-tab="reports">Citizen reports</button>
+    <button data-tab="reports">Reports</button>
     <button data-tab="dispatch">Crews</button>
     <button data-tab="evidence">Evidence</button>
+    <button data-tab="models">Model</button>
     <button data-tab="ingest">Data</button>
     <button data-tab="system">System</button>
   </nav>
   <div class="nav-r">
+    <label class="toggle" id="explainT" title="Tag every part of the screen with what it is and which part of the brief it answers"><span class="sw"></span>Explain</label>
     <a class="btn ghost sm" href="/field" target="_blank" title="Phone view for crew leads, Bangla first">Field view</a>
     <span class="clock" id="clock">-</span>
     <span id="modeBadge" class="badge">-</span>
@@ -39,24 +42,22 @@
 
 <main>
   <section id="tab-command" class="tab active">
-    <div class="page-h">
-      <div>
-        <h1>Where to look next</h1>
-        <p>Every district metered area ranked by likely water loss and what it puts at risk. The system proposes; a person decides.</p>
-      </div>
-      <div class="roles" id="roleHealth"></div>
+    <div class="hero" id="hero" data-x="City summary · water balance and cost of waiting, from live data">
+      <div class="eyebrow"><span id="heroEyebrow">Tonight in the network</span><div class="roles" id="roleHealth" data-x="Four intelligence roles + loss model · each can fail alone"></div></div>
+      <h1 id="heroH">Loading the network…</h1>
+      <p class="lead" id="heroLead"></p>
+      <div class="kpis" id="kpis"></div>
     </div>
-    <div class="kpis" id="kpis"></div>
     <div class="cmd-grid">
-      <aside class="panel queue">
+      <aside class="panel queue" data-x="Fused ranking · priority, confidence, review flag">
         <div class="panel-h">Investigation queue <span id="queueMeta" class="muted"></span></div>
         <div id="queueList"></div>
       </aside>
-      <section class="panel detail" id="detail"><div class="empty">Select a district</div></section>
+      <section class="panel detail" id="detail" data-x="Explanation · why here, what else it could be, what a person decides"><div class="empty">Select a district</div></section>
       <aside class="side">
-        <div class="panel"><div class="panel-h">Map <span class="muted">synthetic geometry</span></div><div id="map"></div>
+        <div class="panel" data-x="Spatial view · districts, critical sites, reports"><div class="panel-h">Map <span class="muted">synthetic geometry</span></div><div id="map"></div>
           <div class="legend"><span><span class="dot hi"></span> high confidence</span><span><span class="dot me"></span> medium</span><span><span class="dot lo"></span> low</span><span><span class="sq"></span> critical site</span><span><span class="dot rp"></span> report</span></div></div>
-        <div class="panel"><div class="panel-h">Crew proposal <span class="muted">needs approval</span></div><div id="dispatchMini"></div></div>
+        <div class="panel" data-x="Dispatch proposal · optimizer suggests, a person approves"><div class="panel-h">Crew proposal <span class="muted">needs approval</span></div><div id="dispatchMini"></div></div>
       </aside>
     </div>
   </section>
@@ -65,15 +66,15 @@
     <div class="page-h"><div><h1>Cases and audit trail</h1><p>Every assignment, hand-off and closure, with who did it and when. Nothing is dispatched without a named person.</p></div>
       <a class="btn ghost" href="/api/audit/export">Export audit CSV</a></div>
     <div class="two-col">
-      <div class="panel"><div class="panel-h">Cases</div><div id="casesTable"></div></div>
-      <div class="panel"><div class="panel-h">Audit trail <span class="muted" id="auditFor">(all)</span></div><div id="auditList"></div></div>
+      <div class="panel" data-x="Case workflow · owner, next step, status"><div class="panel-h">Cases</div><div id="casesTable"></div></div>
+      <div class="panel" data-x="Audit trail · who did what, when"><div class="panel-h">Audit trail <span class="muted" id="auditFor">(all)</span></div><div id="auditList"></div></div>
     </div>
   </section>
 
   <section id="tab-reports" class="tab">
     <div class="page-h"><div><h1>Citizen reports</h1><p>Bangla, English and Banglish reports read for symptoms and place, re-checked for language, and collapsed when the same complaint is echoed across channels.</p></div></div>
-    <div class="panel"><div class="panel-h">All reports</div><div id="reportsTable"></div></div>
-    <div class="panel"><div class="panel-h">Needs a person <span class="muted">ambiguous or unresolved location</span></div><div id="reportsReview"></div></div>
+    <div class="panel" data-x="Reports role · Bangla, English, Banglish; dedup; place"><div class="panel-h">All reports</div><div id="reportsTable"></div></div>
+    <div class="panel" data-x="Human review · unclear place is flagged, not guessed"><div class="panel-h">Needs a person <span class="muted">ambiguous or unresolved location</span></div><div id="reportsReview"></div></div>
   </section>
 
   <section id="tab-dispatch" class="tab">
@@ -84,13 +85,24 @@
 
   <section id="tab-evidence" class="tab">
     <div class="page-h"><div><h1>Does it beat what utilities use today?</h1><p>The same daily district data, run one day at a time through the rule most DMA programmes use, a statistical change detector, and AquaSentinel. Scored on leaks found, days to detection, wasted crew trips and taka.</p></div></div>
-    <div id="benchBox"></div>
-    <div class="panel"><div class="panel-h">Water balance by district <span class="row" style="margin:0"><span class="muted">IWA format, for the utility and the regulator</span><a class="btn ghost sm" href="/api/report/water-balance?format=csv">Download CSV</a></span></div><div id="wbTable"></div></div>
-    <div class="panel"><div class="panel-h">Field outcomes <span class="muted">what crews actually found, the label a utility retrains on</span></div><div id="outcomesBox"></div></div>
+    <div id="benchBox" data-x="Validation · head to head against the rule utilities use"></div>
+    <div class="panel" data-x="Utility report · IWA water balance, exportable"><div class="panel-h">Water balance by district <span class="row" style="margin:0"><span class="muted">IWA format, for the utility and the regulator</span><a class="btn ghost sm" href="/api/report/water-balance?format=csv">Download CSV</a></span></div><div id="wbTable"></div></div>
+    <div class="panel" data-x="Feedback loop · what crews found becomes training labels"><div class="panel-h">Field outcomes <span class="muted">what crews actually found, the label a utility retrains on</span></div><div id="outcomesBox"></div></div>
     <div class="two-col">
       <div class="panel"><div class="panel-h">Loss model validation <span class="muted">LightGBM, out-of-fold</span></div><div id="modelBox"></div></div>
       <div class="panel"><div class="panel-h">Water economics method <span class="muted">IWA water balance</span></div><div id="econMethod"></div></div>
     </div>
+  </section>
+
+  <section id="tab-models" class="tab">
+    <div class="page-h"><div><h1>The model learns from the field, with a person at the gate</h1><p>Every prediction is logged with the inputs it saw. When a crew reports what it found, that becomes a label. A new model is trained on it, tested against the current one, and only goes live if it passes the gate and a person promotes it. One click rolls it back.</p></div></div>
+    <div class="lifecycle" data-x="Model lifecycle · the system around the prediction"><span>Predict</span><i>→</i><span>Log inputs</span><i>→</i><span>Check range</span><i>→</i><span>Crew finds out</span><i>→</i><span>Train challenger</span><i>→</i><span>Gate</span><i>→</i><span>Person promotes</span><i>→</i><span>Roll back if needed</span></div>
+    <div id="modelTop"></div>
+    <div class="two-col">
+      <div class="panel" data-x="Champion vs challenger · same held-out tests"><div class="panel-h">Challenger <span class="row" style="margin:0"><button class="btn sm" id="trainBtn">Train challenger</button></span></div><div id="challengerBox"></div></div>
+      <div class="panel" data-x="Model history · audit of every promote and rollback"><div class="panel-h">Model history</div><div id="modelHistory"></div></div>
+    </div>
+    <div class="panel" data-x="Prediction log · out-of-range inputs are flagged"><div class="panel-h">Prediction log <span class="muted">latest run, with inputs outside the training range flagged</span></div><div id="predLog"></div></div>
   </section>
 
   <section id="tab-ingest" class="tab">
@@ -106,7 +118,7 @@
         <pre id="uploadResult" class="mono small"></pre>
         <h3>Ingest runs</h3><div id="runsTable"></div>
       </div>
-      <div class="panel"><div class="panel-h">Rejected rows</div><div id="rejectsTable"></div></div>
+      <div class="panel" data-x="Ingest validation · bad rows rejected with a reason"><div class="panel-h">Rejected rows</div><div id="rejectsTable"></div></div>
     </div>
   </section>
 
@@ -115,11 +127,11 @@
       <div class="row"><a class="btn ghost sm" href="/metrics" target="_blank">Prometheus metrics</a><a class="btn ghost sm" href="/ready" target="_blank">Readiness</a><a class="btn ghost sm" href="/docs" target="_blank">API docs</a></div></div>
     <div class="three-col">
       <div class="panel"><div class="panel-h">Scenario replay</div>
-        <div id="scenarioBtns"></div>
+        <div id="scenarioBtns" data-x="Scenario replay · brief scenarios A to E"></div>
         <div class="row"><button class="btn warn" id="resetBtn">Reset to baseline</button><button class="btn ghost" id="holdoutBtn">Holdout self-test</button><button class="btn ghost" id="invalidBtn">Invalid-ingest test</button></div>
         <pre id="scenarioResult" class="mono small"></pre>
       </div>
-      <div class="panel"><div class="panel-h">Fault injection</div>
+      <div class="panel" data-x="Resilience · break a part on purpose, the rest keeps working"><div class="panel-h">Fault injection</div>
         <label class="chk"><input type="checkbox" id="fModel"> Loss model down: switch to fallback ranker</label>
         <label class="chk"><input type="checkbox" id="fDb"> Database down: serve last snapshot read-only</label>
         <div class="callout">Take one role down. The others are fused and the gap is shown on every item.</div>

@@ -285,3 +285,26 @@ def test_benchmark_beats_industry_threshold():
     ours, rule = r["aquasentinel_confirmed"], r["mnf_threshold"]
     assert ours["recall"] > rule["recall"] and ours["false_alarm_rate"] <= rule["false_alarm_rate"] + 0.02
     assert ours["net_economic_score_tk"] > max(v["net_economic_score_tk"] for k, v in r.items() if k.startswith("mnf"))
+
+
+def test_water_balance_report_json_and_csv(client):
+    r = client.get("/api/report/water-balance").json()
+    assert len(r["rows"]) == 8 and all(abs(x["system_input_kl"] - x["billed_metered_kl"] - x["nrw_kl"]) < 0.2 for x in r["rows"])
+    csv_text = client.get("/api/report/water-balance?format=csv").text
+    assert csv_text.splitlines()[0].startswith("dma_id,dma_name") and len(csv_text.splitlines()) == 9
+
+
+def test_field_view_and_outcome_feedback(client):
+    assert client.get("/field").status_code == 200
+    cid = next(c["case_id"] for c in client.get("/api/cases").json() if c["dma_id"] == "DMA-GUL-014" and c["status"] != "closed")
+    client.post(f"/api/cases/{cid}/transition", headers=H, json={"to_status": "assigned", "assigned_to": "CREW-N1",
+                                                                 "sent_to": "crew_lead_night", "owner": "Tester", "confirm_review": True})
+    crew = {"X-Actor": "CREW-N1", "X-Actor-Role": "crew_lead"}
+    for st in ("acknowledged", "in_progress"):
+        assert client.post(f"/api/cases/{cid}/transition", headers=crew, json={"to_status": st}).status_code == 200
+    assert client.post(f"/api/cases/{cid}/transition", headers=crew,
+                       json={"to_status": "resolved", "resolution": "leak_repaired"}).status_code == 200
+    oc = client.get("/api/outcomes").json()
+    assert oc["leak_found"] >= 1 and oc["hit_rate"] is not None
+    trail = client.get(f"/api/cases/{cid}/audit").json()
+    assert any(a["actor"] == "CREW-N1" and a["to_status"] == "resolved" for a in trail)

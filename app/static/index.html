@@ -23,6 +23,7 @@
     <button data-tab="system">System</button>
   </nav>
   <div class="nav-r">
+    <a class="btn ghost sm" href="/field" target="_blank" title="Phone view for crew leads, Bangla first">Field view</a>
     <span class="clock" id="clock">-</span>
     <span id="modeBadge" class="badge">-</span>
     <span class="actor">
@@ -84,6 +85,8 @@
   <section id="tab-evidence" class="tab">
     <div class="page-h"><div><h1>Does it beat what utilities use today?</h1><p>The same daily district data, run one day at a time through the rule most DMA programmes use, a statistical change detector, and AquaSentinel. Scored on leaks found, days to detection, wasted crew trips and taka.</p></div></div>
     <div id="benchBox"></div>
+    <div class="panel"><div class="panel-h">Water balance by district <span class="row" style="margin:0"><span class="muted">IWA format, for the utility and the regulator</span><a class="btn ghost sm" href="/api/report/water-balance?format=csv">Download CSV</a></span></div><div id="wbTable"></div></div>
+    <div class="panel"><div class="panel-h">Field outcomes <span class="muted">what crews actually found, the label a utility retrains on</span></div><div id="outcomesBox"></div></div>
     <div class="two-col">
       <div class="panel"><div class="panel-h">Loss model validation <span class="muted">LightGBM, out-of-fold</span></div><div id="modelBox"></div></div>
       <div class="panel"><div class="panel-h">Water economics method <span class="muted">IWA water balance</span></div><div id="econMethod"></div></div>

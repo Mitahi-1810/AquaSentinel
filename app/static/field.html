@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>AquaSentinel · মাঠ কর্মী</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%231d63ed'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body{background:var(--bg2)}
+  .f-wrap{max-width:520px;margin:0 auto;padding:16px 16px 48px}
+  .f-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .f-top .brand{font-size:15px}
+  .seg{display:inline-flex;background:var(--bg3);border-radius:999px;padding:3px}
+  .seg button{border:0;background:none;padding:5px 12px;border-radius:999px;font:inherit;font-size:13px;color:var(--mut);cursor:pointer}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+  .who{width:100%;margin-bottom:16px;font-size:15px;padding:10px 12px}
+  h1.f{font-size:24px;margin:6px 0 4px;letter-spacing:-.02em}
+  .f-sub{color:var(--mut);font-size:14px;margin:0 0 16px}
+  .job{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .job .t{font-size:18px;font-weight:650;letter-spacing:-.01em}
+  .job .m{color:var(--mut);font-size:13px;margin-top:2px}
+  .job .msg{margin:14px 0;font-size:15.5px;line-height:1.85}
+  .job .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+  .job .facts div{background:var(--bg2);border-radius:10px;padding:10px 12px}
+  .job .facts .k{font-size:12px;color:var(--mut)}.job .facts .v{font-size:16px;font-weight:650;margin-top:2px}
+  .acts{display:grid;gap:8px;margin-top:14px}
+  .acts .btn{justify-content:center;padding:13px;font-size:15px;border-radius:12px}
+  .acts select,.acts textarea{width:100%;font-size:15px;padding:10px 12px;border-radius:10px}
+  .status{display:inline-flex;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--acc-bg);color:var(--acc-ink)}
+  .empty-f{text-align:center;color:var(--mut);padding:48px 16px;background:#fff;border:1px dashed var(--line2);border-radius:16px}
+  .sites{font-size:13px;color:var(--ink2);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="f-wrap">
+  <div class="f-top">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z" fill="#1d63ed"/></svg>AquaSentinel</div>
+    <div class="seg"><button data-l="bn" class="on">বাংলা</button><button data-l="en">English</button></div>
+  </div>
+  <select class="who" id="who"></select>
+  <h1 class="f" data-i="title"></h1>
+  <p class="f-sub" id="sub"></p>
+  <div id="jobs"></div>
+</div>
+<div id="modal" class="modal hidden"><div class="modal-c" id="modalC"></div></div>
+<script>
+const T = {
+  bn: { title: "আমার কাজ", sub: (n) => `${bnNum(n)}টি খোলা কাজ। প্রতিটি পদক্ষেপ অডিট ট্রেইলে লেখা হয়।`, none: "এখন আপনার জন্য কোনো কাজ নেই।",
+    map: "মানচিত্রে দেখুন", ack: "কাজ গ্রহণ করুন", start: "কাজ শুরু করুন", resolve: "কাজ শেষ, ফলাফল জমা দিন", esc: "ঊর্ধ্বতনকে জানান",
+    loss: "দৈনিক অপচয়", wait: "দেরির খরচ", conf: "নিশ্চয়তা", rank: "অগ্রাধিকার", sites: "কাছাকাছি গুরুত্বপূর্ণ স্থান",
+    res: "ফলাফল", note: "নোট (ঐচ্ছিক)", submit: "জমা দিন", cancel: "বাতিল", done: "জমা হয়েছে",
+    outcomes: [["leak_repaired", "লিক পাওয়া গেছে ও মেরামত হয়েছে"], ["leak_found_needs_excavation", "লিক পাওয়া গেছে, খনন দরকার"], ["no_fault_found", "কোনো ত্রুটি পাওয়া যায়নি"], ["meter_or_billing_issue", "মিটার বা বিলের সমস্যা"]],
+    st: { assigned: "দেওয়া হয়েছে", acknowledged: "গ্রহণ করা হয়েছে", in_progress: "চলছে", escalated: "ঊর্ধ্বতনকে জানানো হয়েছে", resolved: "সমাধান হয়েছে" } },
+  en: { title: "My jobs", sub: (n) => `${n} open job${n === 1 ? "" : "s"}. Every step is written to the audit trail.`, none: "No jobs for you right now.",
+    map: "Open in maps", ack: "Accept job", start: "Start work", resolve: "Finish and report the outcome", esc: "Escalate",
+    loss: "Loss per day", wait: "Cost of waiting", conf: "Confidence", rank: "Priority", sites: "Critical sites nearby",
+    res: "Outcome", note: "Note (optional)", submit: "Submit", cancel: "Cancel", done: "Submitted",
+    outcomes: [["leak_repaired", "Leak found and repaired"], ["leak_found_needs_excavation", "Leak found, needs excavation"], ["no_fault_found", "No fault found"], ["meter_or_billing_issue", "Meter or billing problem"]],
+    st: { assigned: "assigned", acknowledged: "accepted", in_progress: "in progress", escalated: "escalated", resolved: "resolved" } },
+};
+let L = localStorage.getItem("aqua.lang") || "bn";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const bnNum = (n) => (L === "bn" ? String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : String(n));
+let crews = [], me = null;
+async function api(path, opts = {}) {
+  const headers = { "X-Actor": me ? me.crew_id : "field", "X-Actor-Role": "crew_lead", ...(opts.body ? { "Content-Type": "application/json" } : {}) };
+  const r = await fetch(path, { ...opts, headers });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || d.detail || r.statusText);
+  return d;
+}
+function toast(m, bad) { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
+async function load() {
+  const q = await api("/api/queue");
+  crews = (q.dispatch_plan || {}).crews || crews;
+  if (!crews.length) crews = [{ crew_id: "CREW-N1", crew_name: "Night Acoustic Crew 1", assignee_role: "crew_lead_night" }];
+  const saved = localStorage.getItem("aqua.crew");
+  if (!me) me = crews.find((c) => c.crew_id === saved) || crews[0];
+  $("#who").innerHTML = crews.map((c) => `<option value="${esc(c.crew_id)}" ${c.crew_id === me.crew_id ? "selected" : ""}>${esc(c.crew_name)} · ${esc(c.crew_id)}</option>`).join("");
+  const cs = (await api("/api/cases")).filter((c) => c.status !== "closed" && c.status !== "new" && c.status !== "false_positive" &&
+    (c.assigned_to === me.crew_id || c.sent_to === me.assignee_role || c.sent_to === me.crew_id));
+  const items = Object.fromEntries(q.items.map((i) => [i.dma_id, i]));
+  const t = T[L];
+  document.querySelectorAll("[data-i]").forEach((el) => el.textContent = t[el.dataset.i]);
+  $("#sub").textContent = t.sub(cs.length);
+  if (!cs.length) { $("#jobs").innerHTML = `<div class="empty-f">${t.none}</div>`; return; }
+  const details = await Promise.all(cs.map((c) => api(`/api/dma/${c.dma_id}`).catch(() => null)));
+  $("#jobs").innerHTML = cs.map((c, k) => {
+    const it = items[c.dma_id] || {}, d = details[k], loc = d && d.roles.impact && d.roles.impact.incident_location;
+    const lat = loc ? loc.lat : d && d.dma && d.dma.centroid_lat, lon = loc ? loc.lon : d && d.dma && d.dma.centroid_lon;
+    const ev = (it.economics || {}).event || {};
+    const sites = d && d.roles.impact ? d.roles.impact.critical_sites.filter((s) => s.within_radius) : [];
+    const msg = it.explanation ? (L === "bn" ? it.explanation.text_bn : it.explanation.text_en.split("\n").slice(1, 4).join("\n")) : "";
+    const nxt = { assigned: ["acknowledged", "escalated"], acknowledged: ["in_progress", "escalated"], in_progress: ["resolved", "escalated"], escalated: ["in_progress"] }[c.status] || [];
+    const label = { acknowledged: t.ack, in_progress: t.start, resolved: t.resolve, escalated: t.esc };
+    return `<div class="job">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="t">${esc(it.dma_name || c.dma_id)}</div><div class="m">${esc(c.case_id)} · ${esc(c.dma_id)}${c.wo_id ? " · " + esc(c.wo_id) : ""}</div></div>
+        <span class="status">${esc(t.st[c.status] || c.status)}</span></div>
+      <div class="facts"><div><div class="k">${t.rank}</div><div class="v">${bnNum(it.rank ?? "–")}</div></div><div><div class="k">${t.conf}</div><div class="v">${esc((L === "bn" ? { high: "বেশি", medium: "মাঝারি", low: "কম" }[it.confidence_band] : it.confidence_band) || "–")}</div></div>
+        <div><div class="k">${t.loss}</div><div class="v">${bnNum(Math.round(ev.excess_kl_day || 0))} kL</div></div><div><div class="k">${t.wait}</div><div class="v">৳${bnNum(Math.round(ev.cost_of_waiting_tk_day || 0).toLocaleString("en-IN"))}</div></div></div>
+      <div class="msg" style="white-space:pre-wrap">${esc(msg)}</div>
+      ${sites.length ? `<div class="sites"><b>${t.sites}:</b> ${sites.map((s) => `${esc(s.name)} (${bnNum(s.distance_m)} m)`).join(", ")}</div>` : ""}
+      <div class="acts">
+        ${lat ? `<a class="btn ghost" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">${t.map}</a>` : ""}
+        ${nxt.map((s) => `<button class="btn ${s === "escalated" ? "warn" : s === "resolved" ? "green" : "primary"}" data-case="${esc(c.case_id)}" data-to="${s}">${label[s]}</button>`).join("")}
+      </div></div>`;
+  }).join("");
+  document.querySelectorAll("[data-to]").forEach((b) => b.onclick = () => act(b.dataset.case, b.dataset.to));
+}
+function act(caseId, to) {
+  const t = T[L];
+  if (to !== "resolved") return send(caseId, { to_status: to, note: `field: ${to}` });
+  $("#modalC").innerHTML = `<h3>${t.res}</h3><select id="fRes">${t.outcomes.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+    <label>${t.note}</label><textarea id="fNote" rows="3"></textarea>
+    <div class="row" style="margin-top:14px"><button class="btn green" id="fGo">${t.submit}</button><button class="btn ghost" id="fX">${t.cancel}</button></div>`;
+  $("#modal").classList.remove("hidden");
+  $("#fX").onclick = () => $("#modal").classList.add("hidden");
+  $("#fGo").onclick = () => { $("#modal").classList.add("hidden"); send(caseId, { to_status: "resolved", resolution: $("#fRes").value, note: $("#fNote").value || "field outcome" }); };
+}
+async function send(caseId, body) {
+  try { await api(`/api/cases/${caseId}/transition`, { method: "POST", body: JSON.stringify(body) }); toast(T[L].done); load(); }
+  catch (e) { toast(e.message, true); }
+}
+$("#who").onchange = (e) => { me = crews.find((c) => c.crew_id === e.target.value); localStorage.setItem("aqua.crew", me.crew_id); load(); };
+document.querySelectorAll(".seg button").forEach((b) => { b.classList.toggle("on", b.dataset.l === L); b.onclick = () => {
+  L = b.dataset.l; localStorage.setItem("aqua.lang", L); document.documentElement.lang = L;
+  document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b)); load(); }; });
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

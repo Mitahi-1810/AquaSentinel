@@ -459,3 +459,70 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/field")
+def field_view():
+    """Phone-first, Bangla-first view for crew leads: assigned jobs, location, and the same audited transitions."""
+    return FileResponse(STATIC / "field.html")
+
+
+WB_COLUMNS = ["dma_id", "dma_name", "zone_code", "basis", "system_input_kl", "billed_metered_kl", "nrw_kl", "nrw_pct",
+              "uarl_kl_day", "ili_max", "ili_band", "ili_indicative", "active_event_excess_kl_day",
+              "cost_of_waiting_tk_day", "lost_so_far_kl", "priority_rank", "priority_score", "confidence", "action"]
+
+
+def _water_balance_rows():
+    res = pipeline.compute()
+    rows = []
+    for it in res["items"]:
+        e = it.get("economics")
+        if not e:
+            continue
+        b, w, ev = e["balance"], e["iwa"], e["event"]
+        rows.append({"dma_id": it["dma_id"], "dma_name": it["dma_name"], "zone_code": it["zone_code"], "basis": b["basis"],
+                     "system_input_kl": b["system_input_kl"], "billed_metered_kl": b["billed_metered_kl"], "nrw_kl": b["nrw_kl"],
+                     "nrw_pct": b["nrw_pct"], "uarl_kl_day": w["uarl_kl_day"], "ili_max": w["ili_max"], "ili_band": w["band"],
+                     "ili_indicative": w["indicative"], "active_event_excess_kl_day": ev["excess_kl_day"],
+                     "cost_of_waiting_tk_day": ev["cost_of_waiting_tk_day"], "lost_so_far_kl": ev["lost_so_far_kl"],
+                     "priority_rank": it["rank"], "priority_score": it["priority_score"], "confidence": it["confidence"],
+                     "action": it["action_label"]})
+    return res, rows
+
+
+@app.get("/api/report/water-balance")
+def water_balance_report(format: str = "json"):
+    """IWA-style water balance per DMA for utility managers and the regulator. ?format=csv for a spreadsheet."""
+    res, rows = _water_balance_rows()
+    if format == "csv":
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=WB_COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+        name = f"water_balance_{res['as_of'][:10]}.csv"
+        return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                                 headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return {"as_of": res["as_of"], "policy_version": res["policy_version"], "city": res.get("city"), "rows": rows,
+            "notes": ["NRW = system input - billed metered consumption (IWA water balance), per DMA per day.",
+                      "ILI is an upper bound (all NRW treated as real loss) and indicative: Dhaka DMAs sit below the "
+                      "UARL formula's calibrated range of 3,000 connections and 25 m pressure.",
+                      "Active-event loss and cost of waiting are measured against each DMA's own baseline."]}
+
+
+LEAK_OUTCOMES = {"leak_repaired", "leak_found_needs_excavation", "leak_confirmed"}
+NO_FAULT_OUTCOMES = {"no_fault_found", "false_positive", "meter_or_billing_issue", "billing_artifact_confirmed"}
+
+
+@app.get("/api/outcomes")
+def outcomes():
+    """Closed-loop learning signal: what field visits actually found. This is the label a utility would retrain on."""
+    rows = [c for c in cases.list_cases() if c.get("resolution")]
+    leak = [c for c in rows if c["resolution"] in LEAK_OUTCOMES]
+    none = [c for c in rows if c["resolution"] in NO_FAULT_OUTCOMES]
+    decided = len(leak) + len(none)
+    return {"visits_with_outcome": len(rows), "leak_found": len(leak), "no_leak": len(none),
+            "hit_rate": round(len(leak) / decided, 3) if decided else None,
+            "recent": [{k: c.get(k) for k in ("case_id", "dma_id", "status", "resolution", "hypothesis", "confidence",
+                                                "rank_at_open", "updated_at")} for c in rows[-10:]],
+            "note": "Each resolved case is a labelled example (prediction at open vs what the crew found). "
+                    "Retraining on these replaces simulated episodes with the utility's own history."}

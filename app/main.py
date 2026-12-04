@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
-from . import cases, db, ingest, pipeline, scenarios
+from . import cases, db, ingest, permissions, pipeline, scenarios
 from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, MODEL_DIR, POLICY_VERSION, VAR_DIR, WATCH_INBOX
 from .db import DBUnavailable, Faults
 from .logging_setup import log_event, log_warn, setup_logging
@@ -57,6 +57,11 @@ async def db_down_handler(request: Request, exc: DBUnavailable):
             return JSONResponse(snap, status_code=200, headers={"X-Degraded": "cached-snapshot"})
     return JSONResponse({"error": "database unavailable", "detail": str(exc), "retry_after_s": 5, "read_only": True},
                         status_code=503, headers={"Retry-After": "5"})
+
+
+@app.exception_handler(permissions.Denied)
+async def denied_err(request: Request, exc: permissions.Denied):
+    return JSONResponse({"error": str(exc)}, status_code=403)
 
 
 @app.exception_handler(cases.CaseError)
@@ -377,6 +382,18 @@ class CaseTransition(BaseModel):
     confirm_review: bool = False
 
 
+@app.get("/api/inbox")
+def inbox_api(who=Depends(actor)):
+    """Each person's to-do list in plain words: decisions for the coordinator, desk checks for the analyst, jobs for a crew."""
+    from . import inbox
+    return inbox.build(pipeline.compute(), who)
+
+
+@app.get("/api/me")
+def me_api(who=Depends(actor)):
+    return permissions.me(who)
+
+
 @app.get("/api/cases")
 def list_cases_api():
     return cases.list_cases()
@@ -388,6 +405,7 @@ def create_case_api(body: CaseCreate, who=Depends(actor)):
     it = next((x for x in res["items"] if x["dma_id"] == body.dma_id), None)
     if it is None:
         raise HTTPException(404, "unknown DMA")
+    permissions.check(who, "case.open")
     cid = cases.create_case(body.dma_id, who["name"], who["role"], item=it, title=body.title, sim_ts=res["as_of"])
     return {"case_id": cid}
 
@@ -399,8 +417,7 @@ def transition_api(case_id: str, body: CaseTransition, who=Depends(actor)):
         raise HTTPException(404, "case not found")
     res = pipeline.compute()
     it = next((x for x in res["items"] if x["dma_id"] == case["dma_id"]), {})
-    if body.to_status == "false_positive" and who["role"] not in ("nrw_analyst", "coordinator"):
-        raise HTTPException(403, "only an NRW analyst or coordinator can mark a false positive")
+    permissions.check(who, f"case.{body.to_status}", case)
     prev = cases.transition(case_id, body.to_status, who["name"], who["role"], owner=body.owner, assigned_to=body.assigned_to,
                             sent_to=body.sent_to, next_step=body.next_step, note=body.note, confirm_review=body.confirm_review,
                             review_required=bool(it.get("review_required")), sim_ts=res["as_of"], resolution=body.resolution)
@@ -640,8 +657,7 @@ def models_status():
 @app.post("/api/models/challenger")
 def models_train(who=Depends(actor)):
     from . import modelops
-    if who["role"] not in ("coordinator", "nrw_analyst"):
-        raise HTTPException(403, "only an NRW analyst or coordinator can train a challenger")
+    permissions.check(who, "model.train")
     meta = modelops.train_challenger(who["name"], who["role"])
     return {k: meta[k] for k in ("model_version", "trained_on", "evaluation", "gate", "train_seconds")}
 
@@ -649,8 +665,7 @@ def models_train(who=Depends(actor)):
 @app.post("/api/models/{version}/promote")
 def models_promote(version: str, who=Depends(actor)):
     from . import modelops
-    if who["role"] not in ("coordinator", "nrw_analyst"):
-        raise HTTPException(403, "only an NRW analyst or coordinator can promote a model")
+    permissions.check(who, "model.promote")
     try:
         out = modelops.promote(version, who["name"], who["role"])
     except FileNotFoundError:
@@ -664,8 +679,7 @@ def models_promote(version: str, who=Depends(actor)):
 @app.post("/api/models/rollback")
 def models_rollback(who=Depends(actor)):
     from . import modelops
-    if who["role"] not in ("coordinator", "nrw_analyst"):
-        raise HTTPException(403, "only an NRW analyst or coordinator can roll back a model")
+    permissions.check(who, "model.rollback")
     out = modelops.rollback(who["name"], who["role"])
     pipeline.invalidate()
     return out

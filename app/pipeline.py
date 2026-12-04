@@ -84,6 +84,13 @@ def compute(force=False):
             it["rank"] = k
             ro = it["_roles"]
             it["explanation"] = explain.build(it, ro["temporal"], ro["hydraulic"], ro["reports"], ro["impact"])
+            try:
+                from . import inbox
+                it["plain"] = {"gist": inbox.gist(it), "facts": inbox.facts(it), "do": inbox.DO.get(it["action"], it["action_label"]),
+                               "sure": inbox.SURE.get(it["confidence_band"], it["confidence_band"])}
+            except Exception as exc:  # plain wording is a convenience; never let it break the ranking
+                it["plain"] = None
+                log_warn("pipeline", "plain summary unavailable", dma_id=it["dma_id"], error=str(exc))
         new_good = dict(last_good)
         for it in items:
             if it["feed_status"] not in ("stale", "offline"):

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 760" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 940" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker>
     <style>
@@ -10,7 +10,7 @@
       .dash{stroke:#94a3b8;stroke-width:1.4;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}
     </style>
   </defs>
-  <rect width="1400" height="760" fill="#ffffff"/>
+  <rect width="1400" height="940" fill="#ffffff"/>
   <text x="40" y="44" font-size="24" font-weight="800" fill="#0f172a">AquaSentinel: ingest → roles → fusion → app → monitoring</text>
 
   <!-- column headers -->
@@ -124,4 +124,14 @@
   <path class="dash" d="M996 400 V558"/>
   <path class="dash" d="M373 474 V558"/>
   <path class="dash" d="M1256 436 V558"/>
+
+  <!-- feedback, live, access, privacy -->
+  <rect class="box" x="40" y="740" width="1322" height="170" fill="#faf7ff" stroke="#c4b5fd"/>
+  <text class="h" x="58" y="770">LEARNING LOOP · LIVE · ACCESS · PRIVACY</text>
+  <rect class="box" x="58" y="786" width="380" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="74" y="814">Model ops (system around the prediction)</text><text class="s" x="74" y="836">prediction log with inputs · out-of-range check</text><text class="s" x="74" y="854">challenger trained on crew outcomes · 4-rule gate</text><text class="s" x="74" y="872">a person promotes · one-click rollback · audited</text>
+  <rect class="box" x="454" y="786" width="276" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="470" y="814">Live activity stream</text><text class="s" x="470" y="836">server-sent events /api/stream</text><text class="s" x="470" y="854">reports, readings, case steps, rank</text><text class="s" x="470" y="872">changes pushed to every screen</text>
+  <rect class="box" x="746" y="786" width="290" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="762" y="814">Role-based access</text><text class="s" x="762" y="836">coordinator · NRW analyst · crew lead</text><text class="s" x="762" y="854">enforced by the API (403 + reason)</text><text class="s" x="762" y="872">crew lead: own crew's jobs only</text>
+  <rect class="box" x="1052" y="786" width="292" height="104" fill="#fff" stroke="#a78bfa"/><text class="t" x="1068" y="814">Privacy by design</text><text class="s" x="1068" y="836">phone/email removed before storage</text><text class="s" x="1068" y="854">no identity fields · synthetic data only</text><text class="s" x="1068" y="872">on-premises: no cloud AI, tiles proxied</text>
+  <text class="s" x="560" y="722" font-size="11.5" font-weight="600">crew outcome from a closed case → training label</text>
+  <path class="dash" d="M1256 712 V728 H446 V838 H441"/>
 </svg>

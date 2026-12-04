@@ -74,3 +74,4 @@ All 16 slides are published to the deck artifact (https://claude.ai/artifact/SpS
 
 - [11:18] Fixed readiness after a ranking exception. The same injected failure returned HTTP 200 at the baseline. A role-level fallback can still serve operators.
 - [11:19] Changed fallback publication to preserve a complete previous ranking for readers during replacement. Tested a reader held across scenario C and a failed rename.
+- [11:20] Evaluated the shipped model on a predeclared fresh simulator seed. The stale subset has higher Brier loss. Recorded reliability-bin counts and corrected the interpretation of the historical hydraulic-only score.

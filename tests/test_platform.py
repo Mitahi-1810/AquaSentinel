@@ -202,3 +202,13 @@ def test_snapshot_publish_failure_preserves_queue(client, monkeypatch):
     assert result.status_code == 200
     assert pipeline.cached_snapshot() == previous
     assert not list(pipeline.SNAPSHOT_FILE.parent.glob(".ranking-*.tmp"))
+
+
+def test_model_reliability_bin_boundaries():
+    import numpy as np
+    from handoff.tools.model_check import reliability_bins
+
+    bins = reliability_bins(np.array([0, 1, 1]), np.array([0.0, 0.2, 1.0]))
+    assert [b["lower"] for b in bins] == [0, 0.2, 0.8]
+    assert [b["count"] for b in bins] == [1, 1, 1]
+    assert [b["observed_fraction"] for b in bins] == [0, 1, 1]

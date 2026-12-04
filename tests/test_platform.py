@@ -381,3 +381,63 @@ def test_tile_proxy_serves_cache_and_degrades_offline(client, tmp_path, monkeypa
     r = client.get("/tiles/12/3021/1755.png")
     assert r.headers["x-tile"] == "cache" and r.content == b"\x89PNGcached"
     assert client.get("/tiles/2/9/0.png").status_code == 404
+
+
+COORD = {"X-Actor": "Coordinator-1", "X-Actor-Role": "coordinator"}
+ANALYST = {"X-Actor": "Analyst-1", "X-Actor-Role": "nrw_analyst"}
+N1 = {"X-Actor": "CREW-N1", "X-Actor-Role": "crew_lead"}
+N2 = {"X-Actor": "CREW-N2", "X-Actor-Role": "crew_lead"}
+
+
+def test_each_role_can_only_do_its_own_job(client):
+    me = client.get("/api/me", headers=N1).json()
+    assert me["home"] == "jobs" and me["crew_id"] == "CREW-N1" and "case.assigned" not in me["can"]
+    assert "Only the control-room coordinator can send a crew" in me["why_not"]["case.assigned"]
+    assert client.get("/api/me", headers=ANALYST).json()["home"] == "desk"
+    # a crew lead cannot open cases or send crews
+    r = client.post("/api/cases", headers=N1, json={"dma_id": "DMA-GUL-014"})
+    assert r.status_code == 403 and "coordinator" in r.json()["error"]
+    cid = client.post("/api/cases", headers=ANALYST, json={"dma_id": "DMA-UTT-011"}).json()["case_id"]
+    body = {"to_status": "assigned", "assigned_to": "CREW-N1", "sent_to": "crew_lead_night", "confirm_review": True}
+    assert client.post(f"/api/cases/{cid}/transition", headers=N1, json=body).status_code == 403
+    assert client.post(f"/api/cases/{cid}/transition", headers=ANALYST, json=body).status_code == 403
+    assert client.post(f"/api/cases/{cid}/transition", headers=COORD, json=body).status_code == 200
+    # only the crew it was given to can accept it
+    r = client.post(f"/api/cases/{cid}/transition", headers=N2, json={"to_status": "acknowledged"})
+    assert r.status_code == 403 and "another crew" in r.json()["error"]
+    assert client.post(f"/api/cases/{cid}/transition", headers=N1, json={"to_status": "acknowledged"}).status_code == 200
+
+
+def test_inbox_hands_work_from_role_to_role(client):
+    coord = client.get("/api/inbox", headers=COORD).json()
+    trip = next(t for t in coord["tasks"] if t["kind"] == "trip" and t["dma_id"] == "DMA-GUL-014")
+    assert trip["gist"] and trip["facts"] and trip["money"]["tk_day"] > 0 and "Tk" not in trip["gist"]
+    cid = trip["case"]["case_id"] if trip["case"] else client.post("/api/cases", headers=COORD, json={"dma_id": "DMA-GUL-014"}).json()["case_id"]
+    client.post(f"/api/cases/{cid}/transition", headers=COORD, json={"to_status": "assigned", "assigned_to": trip["crew"]["crew_id"],
+                                                                    "sent_to": trip["crew"]["assignee_role"], "confirm_review": True})
+    jobs = client.get("/api/inbox", headers=N1).json()["tasks"]
+    job = next(t for t in jobs if t["dma_id"] == "DMA-GUL-014")
+    assert [b["act"] for b in job["buttons"]][0] == "accept" and job["bn"]
+    assert not any(t["dma_id"] == "DMA-GUL-014" for t in client.get("/api/inbox", headers=N2).json()["tasks"])
+    for st in ("acknowledged", "in_progress"):
+        client.post(f"/api/cases/{cid}/transition", headers=N1, json={"to_status": st})
+    client.post(f"/api/cases/{cid}/transition", headers=N1, json={"to_status": "resolved", "resolution": "leak_repaired"})
+    coord = client.get("/api/inbox", headers=COORD).json()
+    assert any(t["kind"] == "close" and t["dma_id"] == "DMA-GUL-014" for t in coord["tasks"])
+    client.post(f"/api/cases/{cid}/transition", headers=COORD, json={"to_status": "closed"})
+    coord = client.get("/api/inbox", headers=COORD).json()
+    assert not any(t["dma_id"] == "DMA-GUL-014" and t["kind"] == "trip" for t in coord["tasks"])
+    assert any("handled a short while ago" in f for f in coord["fyi"])
+
+
+def test_analyst_desk_sends_unclear_cases_on_to_the_coordinator(client):
+    client.post("/api/scenarios/B/replay")
+    desk = client.get("/api/inbox", headers=ANALYST).json()["tasks"]
+    t = next(t for t in desk if t["dma_id"] == "DMA-DHN-003")
+    assert t["kind"] == "desk" and "complaints" in t["title"]
+    cid = t["case"]["case_id"] if t["case"] else client.post("/api/cases", headers=ANALYST, json={"dma_id": "DMA-DHN-003"}).json()["case_id"]
+    assert client.post(f"/api/cases/{cid}/transition", headers=ANALYST, json={"to_status": "escalated", "note": "please send a crew"}).status_code == 200
+    coord = client.get("/api/inbox", headers=COORD).json()["tasks"]
+    esc = next(t for t in coord if t["kind"] == "escalation" and t["dma_id"] == "DMA-DHN-003")
+    assert "Analyst-1" in esc["who_asked"] and esc["note"] == "please send a crew"
+    assert esc["review_reason"].startswith("Check first:") and "<" not in esc["review_reason"]

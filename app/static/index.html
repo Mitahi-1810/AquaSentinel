@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%230d0d0d'/%3E%3C/svg%3E">
 <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="/static/style.css?v=4">
+<link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <header class="nav">
@@ -16,25 +16,29 @@
     AquaSentinel
   </div>
   <nav class="tabs" id="tabs">
-    <button data-tab="command" class="active">Command</button>
-    <button data-tab="cases">Cases</button>
-    <button data-tab="reports">Reports</button>
-    <button data-tab="dispatch">Crews</button>
-    <button data-tab="evidence">Evidence</button>
-    <button data-tab="models">Model</button>
-    <button data-tab="ingest">Data</button>
-    <button data-tab="system">System</button>
+    <button data-tab="jobs" data-roles="crew_lead">My jobs</button>
+    <button data-tab="desk" data-roles="nrw_analyst">Desk review</button>
+    <button data-tab="command" class="active" data-roles="coordinator nrw_analyst crew_lead" data-label-coordinator="Tonight" data-label-nrw_analyst="City view" data-label-crew_lead="City view">Tonight</button>
+    <button data-tab="cases" data-roles="coordinator nrw_analyst">Cases</button>
+    <button data-tab="dispatch" data-roles="coordinator">Crews</button>
+    <button data-tab="reports" data-roles="coordinator nrw_analyst">Reports</button>
+    <button data-tab="evidence" data-roles="coordinator nrw_analyst">Evidence</button>
+    <button data-tab="models" data-roles="nrw_analyst">Model</button>
+    <button data-tab="ingest" data-roles="nrw_analyst">Data</button>
+    <button data-tab="system" data-roles="coordinator">System</button>
   </nav>
   <div class="nav-r">
     <label class="toggle" id="explainT" title="Tag every part of the screen with what it is and which part of the brief it answers"><span class="sw"></span>Explain</label>
     <a class="btn ghost sm" href="/field" target="_blank" title="Phone view for crew leads, Bangla first">Field view</a>
     <span class="clock" id="clock">-</span>
     <span id="modeBadge" class="badge">-</span>
-    <span class="actor">
-      <select id="actorSel" title="Acting as (written to the audit trail)">
+    <span class="actor" data-x="Users and roles · each role sees its own home and can only do its own job">
+      <span class="actor-k">You are</span>
+      <select id="actorSel" title="Switch who is using the console. Every action is recorded under this name.">
         <option value="coordinator|Coordinator-1">Control-room coordinator</option>
-        <option value="crew_lead|CrewLead-N1">Crew lead</option>
         <option value="nrw_analyst|Analyst-1">NRW analyst</option>
+        <option value="crew_lead|CREW-N1">Crew lead · Night Acoustic Crew 1</option>
+        <option value="crew_lead|CREW-N2">Crew lead · Night Repair Crew 1</option>
       </select>
     </span>
   </div>
@@ -49,6 +53,7 @@
       <p class="lead" id="heroLead"></p>
       <div class="kpis" id="kpis"></div>
     </div>
+    <section class="inbox" id="inboxBox" data-x="Coordinator decisions · approve crew trips, answer help requests, close finished work"></section>
     <div class="cmd-grid">
       <aside class="panel queue" data-x="Fused ranking · priority, confidence, review flag">
         <div class="panel-h">Investigation queue <span id="queueMeta" class="muted"></span></div>
@@ -74,6 +79,19 @@
         <div class="panel" data-x="Dispatch proposal · optimizer suggests, a person approves"><div class="panel-h">Crew proposal <span class="muted">needs approval</span></div><div id="dispatchMini"></div></div>
       </aside>
     </div>
+  </section>
+
+  <section id="tab-desk" class="tab">
+    <div class="page-h"><div><h1 id="deskH">Desk review</h1><p>Unclear signals the system did not want to send a crew for on its own. For each one, decide: not a leak, or send a crew. If you send it on, it goes to the coordinator.</p></div></div>
+    <div id="deskFyi"></div>
+    <div id="deskList" class="tasks" data-x="Analyst desk · billing errors, complaint-only signals, silent sensors, unusual readings"></div>
+  </section>
+
+  <section id="tab-jobs" class="tab">
+    <div class="page-h"><div><h1 id="jobsH">My jobs</h1><p>Jobs the control room gave your crew. Tap through them in order: accept, start on site, then report what you found. The same page works on a phone at <a href="/field" target="_blank">/field</a>, in Bangla.</p></div></div>
+    <div id="jobsFyi"></div>
+    <div class="jobs-grid"><div id="jobsList" class="tasks" data-x="Crew jobs · accept, start, report the outcome, ask for help"></div>
+      <div class="panel" id="jobsMapPanel"><div class="panel-h">Where</div><div id="jobsMap"></div></div></div>
   </section>
 
   <section id="tab-cases" class="tab">
@@ -161,6 +179,6 @@
 </main>
 <div id="modal" class="modal hidden"><div class="modal-c" id="modalC"></div></div>
 <script src="/static/vendor/leaflet/leaflet.js"></script>
-<script src="/static/app.js?v=4"></script>
+<script src="/static/app.js?v=6"></script>
 </body>
 </html>

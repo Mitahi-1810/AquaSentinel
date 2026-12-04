@@ -5,7 +5,12 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const fmt = (n, d = 0) => (n === null || n === undefined ? "–" : Number(n).toFixed(d));
 const actor = () => { const [role, name] = $("#actorSel").value.split("|"); return { role, name }; };
 const FACTOR_LABEL = { loss_likelihood: "Loss likelihood", impact: "Impact", citizen_signal: "Citizen signal", hydraulic_stress: "Hydraulic stress", urgency: "SLA / WO urgency" };
-const HYP = { physical_loss: "suspected loss", billing_artifact: "billing artifact", demand_surge: "demand surge", report_driven_unverified: "report-driven, needs verification", stale_pressure_feed: "stale feed", no_significant_pattern: "no significant pattern" };
+const HYP = { physical_loss: "possible leak", billing_artifact: "billing error, not a leak", demand_surge: "hot-weather demand", report_driven_unverified: "complaints only, check first", stale_pressure_feed: "sensor silent", no_significant_pattern: "nothing unusual" };
+const SURE_TXT = { high: "very likely", medium: "fairly likely", low: "unsure" };
+const STATUS_TXT = { new: "Open, nobody sent yet", assigned: "Crew sent, waiting for them to accept", acknowledged: "Crew accepted", in_progress: "Crew working on site",
+  escalated: "Help requested", resolved: "Work finished", false_positive: "Not a leak", closed: "Closed" };
+const ME = { role: "coordinator", name: "", can: [], why_not: {} };
+const can = (a) => ME.can.includes(a);
 
 async function api(path, opts = {}) {
   const a = actor();
@@ -16,7 +21,7 @@ async function api(path, opts = {}) {
   if (!r.ok) throw Object.assign(new Error((data && (data.error || data.detail)) || r.statusText), { status: r.status, data });
   return data;
 }
-function toast(msg, bad) { const t = document.createElement("div"); t.className = "toast " + (bad ? "bad" : ""); t.innerHTML = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4500); }
+function toast(msg, bad) { document.querySelectorAll(".toast").forEach((x) => x.remove()); const t = document.createElement("div"); t.className = "toast " + (bad ? "bad" : ""); t.innerHTML = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4500); }
 
 // ------------------------------------------------------------------ tabs
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
@@ -24,7 +29,13 @@ document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x.id === "tab-" + b.dataset.tab));
   S.tab = b.dataset.tab; refreshTab();
 });
-$("#actorSel").onchange = () => { if (S.sel) loadDetail(S.sel); };
+const savedActor = localStorage.getItem("actor");
+if (savedActor && [...$("#actorSel").options].some((o) => o.value === savedActor)) $("#actorSel").value = savedActor;
+$("#actorSel").onchange = async () => {
+  localStorage.setItem("actor", $("#actorSel").value);
+  await applyRole(true); if (S.sel) loadDetail(S.sel);
+  toast(`You are now: <b>${esc(ME.label)}</b>${ME.crew_id ? " · " + esc($("#actorSel").selectedOptions[0].textContent.split("· ")[1] || "") : ""}. The screen shows what this role needs.`);
+};
 
 // ------------------------------------------------------------------ top bar
 function renderTop(q) {
@@ -65,23 +76,23 @@ function renderKpis(q) {
   } else if (top) {
     $("#heroH").innerHTML = `No active loss event. <span class="soft">${esc(top.dma_name)} is still worth a look.</span>`;
   }
-  $("#heroLead").textContent = top ? `${top.action_label}. ${degraded ? `${degraded} district${degraded > 1 ? "s are" : " is"} running on late data, so ${degraded > 1 ? "their" : "its"} confidence is capped.` : `It ranks first with ${top.confidence_band} confidence.`} The system proposes; a person approves every dispatch.` : "";
+  $("#heroLead").textContent = top ? `${(top.plain || {}).do || top.action_label}`.replace(/\.$/, "") + `. ${degraded ? `${degraded} district${degraded > 1 ? "s are" : " is"} running on late data, so ${degraded > 1 ? "their" : "its"} confidence is capped.` : `It ranks first with ${top.confidence_band} confidence.`} The system proposes; a person approves every dispatch.` : "";
   $("#kpis").innerHTML = `
     <div class="kpi"><div class="k">Cost of waiting</div><div class="v">${tk(c.cost_of_waiting_tk_day)}<small>/ day</small></div><div class="s">${c.active_events ?? 0} active loss event${c.active_events === 1 ? "" : "s"}, at production cost</div></div>
     <div class="kpi"><div class="k">Water lost to active events</div><div class="v">${kl(c.event_excess_kl_day)}<small>kL / day</small></div><div class="s">above each district's own baseline</div></div>
     <div class="kpi"><div class="k">Enough water for</div><div class="v">${kl(c.people_equivalent)}<small>people</small></div><div class="s">at 150 litres per person per day</div></div>
     <div class="kpi"><div class="k">Non-revenue water</div><div class="v">${c.nrw_pct ?? "–"}<small>%</small></div><div class="s">${kl(c.nrw_kl_day)} of ${kl(c.system_input_kl_day)} kL/day not billed</div></div>
-    <div class="kpi"><div class="k">Needs a person</div><div class="v">${review}<small>of ${items.length}</small></div><div class="s">${degraded ? `${degraded} on degraded data` : "review flags before any dispatch"}</div></div>`;
+    <div class="kpi"><div class="k">Unclear, check first</div><div class="v">${review}<small>of ${items.length}</small></div><div class="s">${degraded ? `${degraded} with late or missing data` : "nobody is sent until a person checks"}</div></div>`;
 }
 
 // ------------------------------------------------------------------ queue
 function chipsFor(it) {
   const c = it.hypotheses.filter((h) => h !== "no_significant_pattern" && h !== "stale_pressure_feed").map((h) => `<span class="chip">${esc(HYP[h] || h)}</span>`);
-  if (it.review_required) c.push(`<span class="chip review">review required</span>`);
-  if (it.frozen) c.push(`<span class="chip frozen">rank frozen ${esc((it.frozen.at || "").slice(11, 16))}Z</span>`);
-  if (["stale", "offline"].includes(it.feed_status)) c.push(`<span class="chip stale">feed ${esc(it.feed_status)}</span>`);
-  if ((it.ood || []).length) c.push(`<span class="chip ood" title="Inputs outside the range the model was trained on: ${esc(it.ood.join(", "))}">unfamiliar input</span>`);
-  if (it.case) c.push(`<span class="chip case">${esc(it.case.case_id)} · ${esc(it.case.status)}${it.case.owner ? " · " + esc(it.case.owner) : ""}</span>`);
+  if (it.review_required) c.push(`<span class="chip review" title="${esc((it.plain || {}).check || "")}">check before sending</span>`);
+  if (it.frozen) c.push(`<span class="chip frozen" title="No new data since ${esc(it.frozen.at || "")}">on hold, no new data</span>`);
+  if (["stale", "offline"].includes(it.feed_status)) c.push(`<span class="chip stale">sensor ${it.feed_status === "offline" ? "offline" : "silent"}</span>`);
+  if ((it.ood || []).length) c.push(`<span class="chip ood" title="Inputs outside the range the model was trained on: ${esc(it.ood.join(", "))}">unusual reading</span>`);
+  if (it.case) c.push(`<span class="chip case" title="${esc(it.case.case_id)}${it.case.owner ? " · " + esc(it.case.owner) : ""}">${esc(STATUS_TXT[it.case.status] || it.case.status)}</span>`);
   return c.join("");
 }
 function renderQueue(q) {
@@ -92,8 +103,8 @@ function renderQueue(q) {
     return `<div class="qcard ${S.sel === it.dma_id ? "sel" : ""}" data-dma="${esc(it.dma_id)}">
       <div class="qtop"><span class="rank">${it.rank}</span><div><div class="qname">${esc(it.dma_name)}</div><div class="qsub">${esc(it.dma_id)}</div></div>
       <span class="score" title="priority score out of 100">${fmt(it.priority_score)}</span></div>
-      <div class="qaction">${esc(it.action_label)}</div>
-      <div class="chips"><span class="conf ${it.confidence_band}">${it.confidence_band} ${fmt(it.confidence, 2)}</span>${ev.cost_of_waiting_tk_day ? `<span class="chip money">${tk(ev.cost_of_waiting_tk_day)}/day</span>` : ""}${chipsFor(it)}</div>
+      <div class="qaction">${esc((it.plain || {}).do || it.action_label)}</div>
+      <div class="chips"><span class="conf ${it.confidence_band}" title="confidence ${fmt(it.confidence, 2)}">${SURE_TXT[it.confidence_band]}</span>${ev.cost_of_waiting_tk_day ? `<span class="chip money">${tk(ev.cost_of_waiting_tk_day)}/day</span>` : ""}${chipsFor(it)}</div>
       <div class="fbar" title="ranking factors">${it.factors.map((f) => `<div class="f-${f.factor}" style="width:${(100 * f.points) / Math.max(total, 1)}%"></div>`).join("")}</div>
     </div>`;
   }).join("");
@@ -165,23 +176,28 @@ function renderDetail() {
   const caseObj = (d.cases || []).find((c) => c.status !== "closed");
   const maxPts = Math.max(...it.factors.map((f) => f.weight * 100));
   const C = { nf: "#2f6bff", loss: "#e8930c" };
+  const P = it.plain || {};
   $("#detail").innerHTML = `
     <div class="dhead">
       <div class="grow"><div class="kv">Rank ${it.rank} · ${esc(it.dma_id)} · zone ${esc(it.zone_code)}</div><h2>${esc(it.dma_name)}</h2>
         <div class="chips" style="margin-left:0">${chipsFor(it)}</div></div>
       <div><div class="kv">Priority</div><div class="bigscore">${fmt(it.priority_score)}<span class="muted small"> / 100</span></div></div>
-      <div><div class="kv">Confidence</div><span class="conf ${it.confidence_band}" style="font-size:13px;padding:4px 10px">${it.confidence_band} ${fmt(it.confidence, 2)}</span>
-        <div class="small muted" style="margin-top:6px;max-width:220px">${it.confidence_caps.length ? "capped: " + esc(it.confidence_caps.join(" · ")) : esc(it.ranker)}</div></div>
+      <div><div class="kv">How sure</div><span class="conf ${it.confidence_band}" style="font-size:13px;padding:4px 10px" title="confidence ${fmt(it.confidence, 2)}">${SURE_TXT[it.confidence_band]}</span>
+        <div class="small muted" style="margin-top:6px;max-width:220px">${it.confidence_caps.length ? "Lowered because: " + esc(it.confidence_caps.join(" · ").replace(/_/g, " ")) : ""}</div></div>
     </div>
-    <div class="decision" data-x="Action + reason in plain words">
-      <div class="kv">Recommended next step</div>
-      <div class="act">${esc(it.action_label)}</div>
-      ${it.review_required ? `<div class="chip review" style="margin-top:8px">Review required: ${esc(it.review_reasons.join("; "))}</div>` : `<div class="small muted" style="margin-top:6px">No review flag. Dispatch still needs a coordinator's approval.</div>`}
-      <div class="why">${esc(it.explanation.text_en)}</div>
+    <div class="decision" data-x="The story in plain words · what, why, what to do">
+      <div class="kv">What's happening</div>
+      <div class="act">${esc(P.gist || "")}</div>
+      ${P.facts && P.facts.length ? `<ul class="task-f">${P.facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+      <div class="task-do"><span>Next step</span>${esc(P.do || it.action_label)}</div>
+      ${it.review_required ? `<div class="chip review" style="margin-top:10px;white-space:normal">${esc(P.check || "Check before sending anyone.")}</div>` : `<div class="small muted" style="margin-top:8px">Nothing is sent until the coordinator approves it.</div>`}
     </div>
     ${econStrip(it.economics)}
-    <h3>বাংলা সতর্কবার্তা <span class="muted small">Bangla alert for field staff</span> <button class="btn sm ghost" onclick="navigator.clipboard.writeText(S.detail.item.explanation.text_bn);toast('Copied')">Copy</button></h3>
+    <h3>Case ${caseObj ? `<span class="muted small">${esc(caseObj.case_id)}</span>` : ""}</h3>${caseBox(caseObj, it)}
+    <h3>বাংলা সতর্কবার্তা <span class="muted small">the message the field crew gets</span> <button class="btn sm ghost" onclick="navigator.clipboard.writeText(S.detail.item.explanation.text_bn);toast('Copied')">Copy</button></h3>
     <div class="bn" data-x="Bangla alert for field staff">${esc(it.explanation.text_bn)}</div>
+    <details class="evidence" ${ME.role === "nrw_analyst" ? "open" : ""}><summary>Show the evidence <span class="muted">how the system decided, for analysts and judges</span></summary>
+    <h3>Decision brief <span class="muted small">the format the brief asks for</span></h3><div class="card">${esc(it.explanation.text_en)}</div>
     <div class="grid2">
       <div data-x="Fusion · weight × signal = points"><h3>Why it ranks here</h3>${it.factors.map((f) => `<div class="factor"><span>${FACTOR_LABEL[f.factor]}</span><div class="meter"><div class="f-${f.factor}" style="width:${(100 * f.points) / maxPts}%"></div></div><span class="small muted num" style="white-space:nowrap">${fmt(f.value, 2)}×${f.weight} = <b style="color:var(--ink)">${fmt(f.points, 1)}</b></span></div>`).join("")}</div>
       <div data-x="Competing hypotheses · loss vs billing vs demand"><h3>Other explanations considered</h3>${it.alternatives.map((a) => `<div class="alt"><span>${esc(a.hypothesis)}</span><div class="meter"><div style="width:${a.support * 100}%;background:var(--vio)"></div></div><span class="small muted num">${fmt(a.support, 2)}</span></div>`).join("")}</div>
@@ -200,8 +216,8 @@ function renderDetail() {
       <div><h3>Signals against this district's own baseline</h3>${t && t.series ? spark(t.series, "nf", t.baseline && t.baseline.nf_median, "Night flow, kL/h (hollow points are generated history)", C.nf) + spark(t.series, "loss", t.baseline && t.baseline.loss_median, "Unbilled water = inflow − metered, kL/day", C.loss) : `<div class="small muted">No series.</div>`}</div>
       <div><h3>What people still decide</h3><ul class="small" style="padding-left:18px;color:var(--ink2);line-height:1.7">${it.human_decisions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
     </div>
-    <h3>Case</h3>${caseBox(caseObj, it)}
     <h3>Reports mapped here <span class="muted small">${d.reports.length}</span></h3>${reportsTable(d.reports, true)}
+    </details>
   `;
   wireCaseButtons(caseObj, it);
 }
@@ -209,14 +225,22 @@ function renderDetail() {
 // ------------------------------------------------------------------ cases
 const NEXT = { new: ["assigned", "escalated", "false_positive"], assigned: ["acknowledged", "assigned", "escalated"], acknowledged: ["in_progress", "escalated"],
   in_progress: ["resolved", "escalated"], escalated: ["assigned", "in_progress", "resolved"], resolved: ["closed", "in_progress"], false_positive: ["closed"], closed: [] };
-const LABEL = { assigned: "Assign / send", acknowledged: "Acknowledge", in_progress: "Start work", resolved: "Resolve", escalated: "Escalate", false_positive: "Mark false positive", closed: "Close" };
+const LABEL = { assigned: "Send a crew", acknowledged: "Accept job", in_progress: "Start work", resolved: "Mark done", escalated: "Ask for help", false_positive: "Not a leak", closed: "Close case" };
+function whyNot(action, c) {
+  if (!can(action)) return ME.why_not[action] || "Not for this role.";
+  if (ME.role === "crew_lead" && ["case.acknowledged", "case.in_progress", "case.resolved", "case.escalated"].includes(action) && (!c || (c.assigned_to || "").toUpperCase() !== ME.crew_id)) return "This job belongs to another crew. You can only update your own crew's jobs.";
+  return "";
+}
 function caseBox(c, it) {
-  if (!c) return `<div class="row"><span class="muted small">No open case for this district.</span><button class="btn primary" id="openCase">Open a case from this recommendation</button></div>`;
-  return `<div class="card">
-    <b>${esc(c.case_id)}</b> · status <b>${esc(c.status)}</b> · owner <b>${esc(c.owner || "unowned")}</b> · sent to <b>${esc(c.sent_to || "–")}</b> · assigned <b>${esc(c.assigned_to || "–")}</b><br>
-    next step: ${esc(c.next_step || it.action_label)} ${c.wo_id ? `· linked ${esc(c.wo_id)}` : ""} ${c.resolution ? `· resolution ${esc(c.resolution)}` : ""}
-    <div class="row">${(NEXT[c.status] || []).map((s) => `<button class="btn sm ${s === "escalated" ? "warn" : s === "false_positive" ? "red" : s === "closed" || s === "resolved" ? "green" : s === "assigned" ? "primary" : ""}" data-to="${s}">${LABEL[s]}</button>`).join("")}
-    <button class="btn sm ghost" data-audit="${esc(c.case_id)}">Audit trail</button></div></div>`;
+  if (!c) { const w = whyNot("case.open"); return `<div class="row"><span class="muted small">No case yet for this district.</span><button class="btn primary" id="openCase" ${w ? `disabled title="${esc(w)}"` : ""}>Open a case</button>${w ? `<span class="small muted">${esc(w)}</span>` : ""}</div>`; }
+  const btns = (NEXT[c.status] || []).map((s) => { const w = whyNot("case." + s, c);
+    return `<button class="btn sm ${s === "escalated" ? "warn" : s === "false_positive" ? "red" : s === "closed" || s === "resolved" ? "green" : s === "assigned" ? "primary" : "ghost"}" data-to="${s}" ${w ? `disabled title="${esc(w)}"` : ""}>${LABEL[s]}</button>`; });
+  const blocked = (NEXT[c.status] || []).map((s) => whyNot("case." + s, c)).filter(Boolean);
+  return `<div class="card casecard">
+    <div class="casegrid"><div><span>Status</span><b>${esc(STATUS_TXT[c.status] || c.status)}</b></div><div><span>Crew</span><b>${esc(c.assigned_to || "nobody yet")}</b></div><div><span>Owner</span><b>${esc(c.owner || "nobody yet")}</b></div><div><span>Next step</span><b>${esc(c.next_step || (it.plain || {}).do || it.action_label)}</b></div></div>
+    ${c.resolution ? `<div class="small" style="margin-top:6px">Result: <b>${esc(c.resolution.replace(/_/g, " "))}</b></div>` : ""}
+    <div class="row">${btns.join("")}<button class="btn sm ghost" data-audit="${esc(c.case_id)}">Who did what</button></div>
+    ${blocked.length ? `<div class="small muted">${esc([...new Set(blocked)].join(" "))}</div>` : ""}</div>`;
 }
 function wireCaseButtons(c, it) {
   const oc = $("#openCase");
@@ -250,7 +274,7 @@ function transitionDialog(c, it, to) {
 }
 async function renderCases() {
   const cs = await api("/api/cases");
-  $("#casesTable").innerHTML = `<table><tr><th>Case</th><th>DMA</th><th>Status</th><th>Owner</th><th>Sent to / assigned</th><th>Next step</th><th>WO</th><th></th></tr>${cs.map((c) => `<tr><td>${esc(c.case_id)}</td><td>${esc(c.dma_id)}</td><td><span class="chip ${c.status === "closed" ? "case" : c.status === "new" ? "" : c.status === "escalated" ? "review" : "money"}">${esc(c.status.replace("_", " "))}</span>${c.resolution ? `<br><span class="small muted">${esc(c.resolution)}</span>` : ""}</td><td>${esc(c.owner || "–")}</td><td>${esc(c.sent_to || "–")}<br><span class="small muted">${esc(c.assigned_to || "")}</span></td><td class="small">${esc(c.next_step || "")}</td><td>${esc(c.wo_id || "")}</td><td><button class="btn sm ghost" data-a="${esc(c.case_id)}">audit</button></td></tr>`).join("")}</table>`;
+  $("#casesTable").innerHTML = `<table><tr><th>Case</th><th>DMA</th><th>Status</th><th>Owner</th><th>Sent to / assigned</th><th>Next step</th><th>WO</th><th></th></tr>${cs.map((c) => `<tr><td>${esc(c.case_id)}</td><td>${esc(c.dma_id)}</td><td><span class="chip ${c.status === "closed" ? "case" : c.status === "new" ? "" : c.status === "escalated" ? "review" : "money"}">${esc(STATUS_TXT[c.status] || c.status)}</span>${c.resolution ? `<br><span class="small muted">${esc(c.resolution)}</span>` : ""}</td><td>${esc(c.owner || "–")}</td><td>${esc(c.sent_to || "–")}<br><span class="small muted">${esc(c.assigned_to || "")}</span></td><td class="small">${esc(c.next_step || "")}</td><td>${esc(c.wo_id || "")}</td><td><button class="btn sm ghost" data-a="${esc(c.case_id)}">audit</button></td></tr>`).join("")}</table>`;
   document.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => { S.auditFor = b.dataset.a; renderAudit(); });
   renderAudit();
 }
@@ -539,6 +563,114 @@ $("#trainBtn").onclick = async () => {
 $("#explainT").onclick = () => { document.body.classList.toggle("explain"); localStorage.setItem("explain", document.body.classList.contains("explain") ? "1" : ""); };
 if (localStorage.getItem("explain")) document.body.classList.add("explain");
 
+// ------------------------------------------------------------------ who is using it: each role gets its own home and buttons
+async function applyRole(goHome) {
+  Object.assign(ME, await api("/api/me"));
+  document.body.dataset.role = ME.role;
+  document.querySelectorAll(".tabs button").forEach((b) => {
+    const ok = (b.dataset.roles || "").split(" ").includes(ME.role);
+    b.classList.toggle("hidden", !ok);
+    const lbl = b.getAttribute("data-label-" + ME.role); if (lbl) b.textContent = lbl;
+  });
+  const cur = document.querySelector(`.tabs button[data-tab="${S.tab}"]`);
+  if (goHome || !cur || cur.classList.contains("hidden")) document.querySelector(`.tabs button[data-tab="${ME.home}"]`).click();
+  renderInbox().catch(() => {});
+}
+
+// ------------------------------------------------------------------ to-do lists: coordinator decisions, analyst desk, crew jobs
+S.dismissed = new Set(JSON.parse(sessionStorage.getItem("dismissed") || "[]"));
+S.open = {};
+const KIND = { trip: "Crew trip to approve", escalation: "Help requested", close: "Work finished", desk: "Desk check", job: "Job" };
+function taskCard(t, i) {
+  const m = t.money || {}, key = `${t.kind}:${t.dma_id}`;
+  const crewPick = t.crews && (t.kind === "escalation" || !t.crew)
+    ? `<select class="crewSel">${t.crews.map((c) => `<option value="${esc(c.crew_id)}">${esc(c.crew_name)}</option>`).join("")}</select>` : "";
+  const btn = (b) => `<button class="btn ${b.style === "primary" ? "" : "ghost"}" data-act="${b.act}" data-i="${i}">${esc(b.label)}</button>`;
+  const open = S.open[key];
+  const choices = open && t.choices ? `<div class="choices"><span>${open === "finish" ? "What did you find?" : "Why is it not a leak?"}</span>${t.choices.map(([v, l]) => `<button class="choice" data-choice="${esc(v)}" data-i="${i}" data-for="${open}">${esc(l)}</button>`).join("")}</div>` : "";
+  const helpBox = open === "help" ? `<div class="choices"><input class="helpNote" placeholder="What do you need? e.g. leak found, need a repair crew" style="flex:1"><button class="btn" data-act="help_send" data-i="${i}">Send to control room</button></div>` : "";
+  return `<article class="task k-${t.kind}">
+    <div class="task-top"><div><div class="task-k"><span class="rk">${t.rank}</span>${esc(KIND[t.kind] || "")}</div><h3 class="task-h">${esc(t.title)}</h3></div>
+      ${m.tk_day ? `<div class="task-m"><b>${tk(m.tk_day)}</b><span>a day while it waits</span><span>${kl(m.people)} people's daily water</span></div>` : ""}</div>
+    <p class="task-g">${esc(t.gist)} ${["trip", "escalation", "job"].includes(t.kind) ? `<span class="sure ${t.band}">${esc(t.sure)}</span>` : ""}</p>
+    ${t.who_asked ? `<p class="task-n"><b>${esc(t.who_asked)}:</b> ${esc(t.note || "asked for help")}</p>` : t.note ? `<p class="task-n">${esc(t.note)}</p>` : ""}
+    ${t.facts && t.facts.length ? `<ul class="task-f">${t.facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+    <div class="task-do"><span>${t.kind === "trip" ? "Plan" : "Next step"}</span>${esc(t.do)}</div>
+    ${t.bn ? `<div class="bn small" style="margin-top:12px">${esc(t.bn)}</div>` : ""}
+    ${t.waiting ? `<p class="task-n">${esc(t.waiting)}</p>` : ""}
+    ${t.review_required && t.buttons.some((b) => b.act === "send_crew") ? `<label class="chk"><input type="checkbox" class="revChk"> I looked at the evidence. <span class="muted small">${esc(t.review_reason)}</span></label>` : ""}
+    <div class="task-act">${crewPick}${t.buttons.map(btn).join("")}
+      ${t.lat ? `<a class="btn ghost" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lon}">Open in maps</a>` : ""}
+      <button class="linkbtn" data-see="${esc(t.dma_id)}">See details</button></div>
+    ${choices}${helpBox}
+  </article>`;
+}
+function renderTasks(el, d, emptyMsg) {
+  const tasks = d.tasks.filter((t) => !S.dismissed.has(`${t.kind}:${t.dma_id}`));
+  S.tasks = tasks;
+  el.innerHTML = tasks.length ? tasks.map(taskCard).join("") : `<div class="allclear"><b>All clear.</b> ${esc(emptyMsg)}</div>`;
+  el.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => doAct(tasks[+b.dataset.i], b.dataset.act, b.closest(".task"), b));
+  el.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => doAct(tasks[+b.dataset.i], b.dataset.for + "_pick", b.closest(".task"), b, b.dataset.choice));
+  el.querySelectorAll("[data-see]").forEach((b) => b.onclick = () => { document.querySelector('[data-tab="command"]').click(); selectDma(b.dataset.see); setTimeout(() => $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }), 200); });
+}
+const fyiHTML = (f) => f.length ? `<div class="fyi">${f.map((x) => `<div>${esc(x)}</div>`).join("")}</div>` : "";
+async function renderInbox() {
+  const d = await api("/api/inbox");
+  S.inbox = d;
+  if (ME.role === "coordinator") {
+    const n = d.tasks.filter((t) => !S.dismissed.has(`${t.kind}:${t.dma_id}`)).length;
+    $("#inboxBox").classList.remove("hidden");
+    $("#inboxBox").innerHTML = `<div class="inbox-h"><div><div class="eyebrow-s">Needs your decision</div><h2>${n ? `${n} decision${n > 1 ? "s" : ""} waiting for you` : "Nothing needs you right now"}</h2></div>
+      ${S.dismissed.size ? `<button class="linkbtn" id="undismiss">Show ${S.dismissed.size} set aside</button>` : ""}</div>${fyiHTML(d.fyi)}<div class="tasks" id="inboxTasks"></div>`;
+    renderTasks($("#inboxTasks"), d, "The ranked list below shows every district.");
+    if ($("#undismiss")) $("#undismiss").onclick = () => { S.dismissed.clear(); sessionStorage.removeItem("dismissed"); renderInbox(); };
+  } else $("#inboxBox").classList.add("hidden");
+  if (ME.role === "nrw_analyst") { $("#deskH").textContent = d.headline; $("#deskFyi").innerHTML = fyiHTML(d.fyi); renderTasks($("#deskList"), d, "Nothing unclear right now."); }
+  if (ME.role === "crew_lead") { $("#jobsH").textContent = `${d.headline.replace(".", "")}, ${$("#actorSel").selectedOptions[0].textContent.split("· ")[1] || ""}`; $("#jobsFyi").innerHTML = fyiHTML(d.fyi); renderTasks($("#jobsList"), d, "New jobs appear here as soon as the control room sends them."); drawJobsMap(d.tasks); }
+}
+async function doAct(t, a, card, btn, choice) {
+  const key = `${t.kind}:${t.dma_id}`;
+  if (a === "dismiss") { S.dismissed.add(key); sessionStorage.setItem("dismissed", JSON.stringify([...S.dismissed])); toast(`Set aside: ${esc(t.dma_name)}. It stays in the ranked list.`); return renderInbox(); }
+  if (["not_leak", "finish", "help"].includes(a)) { S.open[key] = S.open[key] === a ? null : a; return renderTasks(btn.closest(".tasks"), S.inbox, ""); }
+  let cid = t.case && t.case.case_id;
+  const ensureCase = async () => { if (!cid) cid = (await api("/api/cases", { method: "POST", body: JSON.stringify({ dma_id: t.dma_id }) })).case_id; };
+  const move = (to, more = {}) => api(`/api/cases/${cid}/transition`, { method: "POST", body: JSON.stringify({ to_status: to, ...more }) });
+  const OUT = Object.fromEntries(t.choices || []);
+  btn.disabled = true;
+  try {
+    let msg = "";
+    if (a === "send_crew") {
+      const sel = card.querySelector(".crewSel"), rc = card.querySelector(".revChk");
+      const crew = sel ? t.crews.find((c) => c.crew_id === sel.value) : t.crew;
+      if (!crew) throw new Error("No crew is on shift right now.");
+      if (rc && !rc.checked) { rc.closest("label").classList.add("shake"); setTimeout(() => rc.closest("label").classList.remove("shake"), 600); throw new Error("Tick the box first: this one needs a look at the evidence before anyone is sent."); }
+      await ensureCase();
+      await move("assigned", { assigned_to: crew.crew_id, sent_to: crew.assignee_role || crew.crew_id, owner: ME.name, next_step: t.do, confirm_review: !!(rc && rc.checked) });
+      msg = `${crew.crew_name} sent to ${t.dma_name}. The crew lead sees it now, in Bangla.`;
+    } else if (a === "close_case") { await move("closed", { note: "closed from the decisions list" }); msg = `Closed. The result is saved and can train the next model.`; }
+    else if (a === "not_leak_pick") { await ensureCase(); await move("false_positive", { resolution: choice, note: OUT[choice] }); msg = `Marked not a leak (${OUT[choice]}). No crew will be sent.`; }
+    else if (a === "needs_crew") { await ensureCase(); await move("escalated", { next_step: "Coordinator: please send a crew", note: `Analyst checked it: ${t.gist}` }); msg = `Sent to the coordinator. It is at the top of their list now.`; }
+    else if (a === "accept") { await move("acknowledged"); msg = "Job accepted. The control room can see it."; }
+    else if (a === "start") { await move("in_progress"); msg = "Work started. Tap Finished when you're done."; }
+    else if (a === "finish_pick") {
+      if (choice === "leak_found_needs_excavation") { await move("escalated", { resolution: choice, note: "Leak found, needs a digging crew" }); msg = "Thanks. The control room has been asked to send a digging crew."; }
+      else { await move("resolved", { resolution: choice, note: OUT[choice] }); msg = `Saved: ${OUT[choice]}. Thank you.`; }
+    } else if (a === "help_send") { const note = card.querySelector(".helpNote").value || "Need help on site"; await move("escalated", { note }); msg = "Sent to the control room."; }
+    S.open[key] = null;
+    toast(esc(msg)); await refresh(); await renderInbox();
+  } catch (e) { toast(esc(e.message), true); } finally { btn.disabled = false; }
+}
+const J = { map: null, layer: null };
+function drawJobsMap(tasks) {
+  if (!window.L) return;
+  if (!J.map) { J.map = L.map("jobsMap", { zoomControl: true, attributionControl: true, zoomSnap: 1 }).setView([23.78, 90.39], 12);
+    L.tileLayer("/tiles/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', className: "basetiles" }).addTo(J.map);
+    J.layer = L.layerGroup().addTo(J.map); new ResizeObserver(() => J.map.invalidateSize()).observe($("#jobsMap")); }
+  J.layer.clearLayers();
+  const pts = tasks.filter((t) => t.lat).map((t, i) => { J.layer.addLayer(L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "mkwrap", iconSize: null, html: `<div class="mk top"><b>${i + 1}</b><span>${esc(t.dma_name)}</span></div>` }) })); return [t.lat, t.lon]; });
+  setTimeout(() => { J.map.invalidateSize(); if (pts.length) J.map.fitBounds(L.latLngBounds(pts).pad(pts.length > 1 ? 0.4 : 0.02), { maxZoom: 15 }); }, 50);
+}
+
 // ------------------------------------------------------------------ refresh loop
 async function refresh() {
   try {
@@ -550,14 +682,14 @@ async function refresh() {
   } catch (e) { $("#banner").className = "banner red"; $("#banner").textContent = "API unreachable: " + e.message + " (retrying)"; }
 }
 function refreshTab() {
-  const f = { cases: renderCases, reports: renderReports, dispatch: renderDispatch, ingest: renderIngest, system: renderSystem, evidence: renderEvidence, models: renderModels }[S.tab];
+  const f = { cases: renderCases, reports: renderReports, dispatch: renderDispatch, ingest: renderIngest, system: renderSystem, evidence: renderEvidence, models: renderModels, desk: renderInbox, jobs: renderInbox }[S.tab];
   if (f) f().catch((e) => toast(esc(e.message), true));
 }
 // deep links: #dma=DMA-DHN-003&tab=cases (handy during the live demo)
 const HASH = Object.fromEntries(location.hash.slice(1).split("&").filter(Boolean).map((kv) => kv.split("=")));
 if (HASH.dma) S.sel = decodeURIComponent(HASH.dma);
 if (HASH.tab) { const b = document.querySelector(`[data-tab="${HASH.tab}"]`); if (b) setTimeout(() => b.click(), 0); }
-if (S.sel) loadDetail(S.sel);
+applyRole(false).then(() => { if (S.sel) loadDetail(S.sel); });
 let lastVer = null;
-setInterval(async () => { await refresh(); if (S.queue && S.queue.data_version !== lastVer) { lastVer = S.queue.data_version; if (S.sel && S.tab === "command") loadDetail(S.sel); if (S.tab !== "command") refreshTab(); } }, 5000);
+setInterval(async () => { await refresh(); if (S.queue && S.queue.data_version !== lastVer) { lastVer = S.queue.data_version; renderInbox().catch(() => {}); if (S.sel && S.tab === "command") loadDetail(S.sel); if (S.tab !== "command") refreshTab(); } }, 5000);
 refresh();

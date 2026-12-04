@@ -87,7 +87,8 @@ def compute(force=False):
             try:
                 from . import inbox
                 it["plain"] = {"gist": inbox.gist(it), "facts": inbox.facts(it), "do": inbox.DO.get(it["action"], it["action_label"]),
-                               "sure": inbox.SURE.get(it["confidence_band"], it["confidence_band"])}
+                               "sure": inbox.SURE.get(it["confidence_band"], it["confidence_band"]),
+                               "check": inbox.why_check(it.get("review_reasons"))}
             except Exception as exc:  # plain wording is a convenience; never let it break the ranking
                 it["plain"] = None
                 log_warn("pipeline", "plain summary unavailable", dma_id=it["dma_id"], error=str(exc))

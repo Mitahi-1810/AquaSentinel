@@ -27,6 +27,31 @@ OUTCOMES = [["leak_repaired", "Found a leak and fixed it"], ["leak_found_needs_e
             ["no_fault_found", "No leak found"], ["meter_or_billing_issue", "Meter or billing problem"]]
 NOT_LEAK = [["billing_artifact_confirmed", "Billing or meter error"], ["no_fault_found", "Nothing wrong"],
             ["false_positive", "Hot-weather demand or a sensor fault"]]
+WHY_CHECK = {
+    "reports_vs_scada": "the complaints do not match the meters",
+    "amplified social reports": "the same posts were shared many times",
+    "possible data artifact": "it may be a billing or meter error",
+    "balance_distorted": "the billing numbers look off",
+    "stale_data": "the sensor data is late",
+    "stale_metrics": "the meter data is late",
+    "metrics_age": "the meter data is old",
+    "fallback ranker": "the main model is down, so a simpler backup is ranking",
+    "post_repair": "a repair just happened here",
+}
+
+
+def why_check(reasons):
+    out = []
+    for r in reasons or []:
+        if r.startswith("confidence"):
+            out.append("the system is not sure enough")
+        elif r.startswith("role down"):
+            out.append("part of the system is down")
+        else:
+            out.append(WHY_CHECK.get(r, r.replace("_", " ")))
+    return "Check first: " + "; ".join(dict.fromkeys(out)) + "." if out else ""
+
+
 RESOLUTION_PLAIN = dict(OUTCOMES + NOT_LEAK + [["leak_confirmed", "Leak confirmed"]])
 
 
@@ -82,7 +107,7 @@ def _base(it, case):
             "gist": gist(it), "facts": facts(it), "do": DO.get(it["action"], it["action_label"]),
             "sure": SURE.get(it["confidence_band"], it["confidence_band"]), "band": it["confidence_band"],
             "money": money(it), "review_required": it["review_required"],
-            "review_reason": "; ".join(it.get("review_reasons") or []),
+            "review_reason": why_check(it.get("review_reasons")),
             "case": {k: case[k] for k in ("case_id", "status", "assigned_to", "next_step", "resolution")} if case else None}
 
 
@@ -106,6 +131,11 @@ def build(res, who):
                "assignee_role": c.get("assignee_role")} for c in crews if c.get("usable")]
     role = who["role"]
     tasks, fyi = [], []
+    # a district a crew just finished is not proposed again until new data shows a problem there
+    recent_done = {c["dma_id"]: c for c in db.query(
+        "SELECT * FROM cases WHERE status IN ('closed','resolved','false_positive') AND resolution IS NOT NULL "
+        "AND updated_at >= ? ORDER BY updated_at", (_hours_ago(12),))}
+    done_version = {c["dma_id"]: c for c in recent_done.values()}
 
     if role in ("coordinator", "system"):
         # 1. a crew or the analyst asked for a crew
@@ -121,6 +151,11 @@ def build(res, who):
         for a in plan.get("assignments") or []:
             it, c = items.get(a["dma_id"]), open_cases.get(a["dma_id"])
             if not it or (c and (c["status"] in ACTIVE and c.get("assigned_to") == a["crew_id"] or c["status"] == "escalated")):
+                continue
+            if a["dma_id"] in done_version and not c:
+                d = done_version[a["dma_id"]]
+                fyi.append(f"{it['dma_name']} was handled a short while ago ({RESOLUTION_PLAIN.get(d['resolution'], d['resolution']).lower()}). "
+                           "It is not proposed again until new readings show a problem.")
                 continue
             busy = c and c["status"] in ACTIVE and c.get("assigned_to")
             tasks.append(_base(it, c) | {
@@ -195,6 +230,11 @@ def build(res, who):
 
     tk = sum(t["money"]["tk_day"] for t in tasks if t["kind"] in ("trip", "escalation"))
     return {"me": permissions.me(who), "tasks": tasks, "fyi": fyi, "headline": _headline(role, tasks, tk)}
+
+
+def _hours_ago(h):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _desk_item(it, c):

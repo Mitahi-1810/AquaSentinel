@@ -90,3 +90,5 @@ Goal from the team after the judges' visit: intelligence and problem understandi
 - [11:56] Redesigned the operator console in a light style: a stakes strip (taka, kilolitres, people), decision-first detail, an economics strip per district, and an Evidence tab with the benchmark.
 - [11:58] Added a phone-first, Bangla-first field view for crew leads, an IWA water balance report with CSV export, and a field outcome log that reads resolutions back as a hit rate.
 - [12:00] Tested scenarios B and C replayed together in both orders, since the brief says tied teams may be asked to. Both behaviours hold. 27 tests pass. Rebuilt the Docker stack and confirmed the container serves the new build.
+- [12:05] Deck updated to 19 slides: new screenshots, plus slides on water economics, the benchmark and the field loop. Limits slide now points at the field outcome log as the path off simulated training data.
+- [12:07] Rebuilt Docker with the final UI. Short load test against the container: /api/queue 1,309 rps at c=10 (p95 27.6 ms), full recompute p50 106.5 ms, 0 errors in about 34,000 requests. Same as before the economics layer, so it costs nothing measurable.

@@ -79,3 +79,11 @@ Run `PYTHONPATH=. python3 handoff/tools/model_check.py`. The model trained on se
 The historical hydraulic-only value in the first table was scored on the logistic model's training rows in app/train.py. Its metadata field name includes “cv”, but that value is an in-sample estimate. The loss model CV metrics use out-of-fold predictions.
 
 The release scenario checks also compare every DMA's rank and score across scenario C, count the explicit and social copies under B, and require closure events for both entities under E. Run `python3 -m pytest -q tests -k 'scenario or workflow or holdout'`.
+
+## Against the methods utilities use today
+
+The full head-to-head is in [BENCHMARK.md](BENCHMARK.md). In short, on 600 fresh simulated districts scored one day at a time: the night-flow threshold rule (+20%) found 66.8% of leaks with 7.3% false alarms. CUSUM found 92.3% with 57.7%. The AquaSentinel model with a two-night confirmation rule found 96.8% with 3.3%, caught 90.1% of small leaks against 19.8%, and had 20% more net value under a BattLeDIM-style economic score. It won on both leaks found and false alarms on four further seeds.
+
+## B and C replayed together
+
+The brief says tied teams may be asked to replay B and C on the same baseline. `test_b_and_c_together_on_same_baseline` runs both orders. DHN-003 stays verification-first with confidence at or below 0.55, GUL-014 and MDP-007 stay degraded with frozen rank, and the top three order is unchanged.

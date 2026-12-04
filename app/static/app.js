@@ -64,7 +64,7 @@ function renderKpis(q) {
 
 // ------------------------------------------------------------------ queue
 function chipsFor(it) {
-  const c = it.hypotheses.filter((h) => h !== "no_significant_pattern").map((h) => `<span class="chip">${esc(HYP[h] || h)}</span>`);
+  const c = it.hypotheses.filter((h) => h !== "no_significant_pattern" && h !== "stale_pressure_feed").map((h) => `<span class="chip">${esc(HYP[h] || h)}</span>`);
   if (it.review_required) c.push(`<span class="chip review">review required</span>`);
   if (it.frozen) c.push(`<span class="chip frozen">rank frozen ${esc((it.frozen.at || "").slice(11, 16))}Z</span>`);
   if (["stale", "offline"].includes(it.feed_status)) c.push(`<span class="chip stale">feed ${esc(it.feed_status)}</span>`);

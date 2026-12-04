@@ -8,6 +8,12 @@ database drops, it keeps running and tells the operator what it can no longer se
 
 > Help a coordinator choose the next crew safely, with evidence, while the system is still running.
 
+What sets it apart:
+
+- It is measured against what utilities use today. On 600 fresh simulated districts, the shipped model with a two-night confirmation rule found 96.8% of leaks against 66.8% for a fixed night-flow threshold, caught 90% of small leaks against 20%, and raised 3.3% false alarms against 7.3%. It did this on every seed we tried. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
+- It speaks the utility's language. Every ranked district carries an IWA water balance, an indicative leakage index (ILI) and the cost of waiting in taka per day. A regulator-ready CSV is one click away.
+- It reaches the field. Crew leads get a phone-first, Bangla-first page with their jobs, the location and the same audited transitions. What they find flows back as the label a utility would retrain on.
+
 ## Quick start
 
 ### Option A: Docker (recommended; one command)
@@ -70,6 +76,7 @@ The [improvement audit](handoff/HANDOFF_REPORT.md) compares the frozen baseline 
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture diagram, data flow, the 4 roles, fusion policy, API, observability |
 | [docs/VALIDATION.md](docs/VALIDATION.md) | Evidence for each role, model validation, scenario outcomes, holdout |
+| [docs/BENCHMARK.md](docs/BENCHMARK.md) | Head-to-head against the night-flow threshold rule and CUSUM, scored on leaks found, false alarms and taka |
 | [docs/DATA_NOTE.md](docs/DATA_NOTE.md) | Data note: ingest, quirks, history generation, assumptions, limitations |
 | [docs/RESPONSIBLE_DESIGN.md](docs/RESPONSIBLE_DESIGN.md) | Responsible-design note: human review boundaries, safe wording, false positives |
 | [docs/LOADTEST.md](docs/LOADTEST.md) | Load-test method and results (latency, errors) |

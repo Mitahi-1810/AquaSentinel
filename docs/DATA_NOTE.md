@@ -68,6 +68,25 @@ flag `estimated`. Result: BRD-005 (+65% night flow) → P(loss) 0.999 ✓; UTT-0
 - Channel credibility: call-centre / app / ward booth 1.0, social 0.4 (social is the most amplifiable channel).
 - A work order closed with a `*_repaired` resolution retires earlier pressure events and reports for that DMA.
 
+## 6a. Water economics assumptions (app/economics.py)
+
+These figures do not change the ranking. They translate it into kilolitres, taka and people.
+
+| Quantity | Value | Source or reason |
+|---|---|---|
+| Production cost | Tk 25 per kL | Dhaka WASA's managing director, as reported in the press. Real losses are valued at production cost. |
+| Residential tariff | Tk 15.18 per kL | As reported in the press. Apparent losses are valued at tariff, because that water reached a customer. |
+| UARL | (18 × Lm + 0.8 × Nc + 25 × Lp) × P litres per day | IWA Water Loss Task Force formula (Lambert et al.). Lp = 0 (meter at the property line). |
+| Connections | population / 40 | Assumption: a Dhaka connection serves a multi-storey building. |
+| Pressure | latest pressure event, else 180 kPa | Same nominal as the hydraulic role. |
+| Night-day factor | 20 h | Converts a night-flow excess into a daily volume. FAVAD practice gives 16 to 24 h. |
+| People-equivalent | 150 litres per person per day | Assumption for a Dhaka residential customer. |
+| Crew shift | Tk 12,000 | Assumption, used for payback time and in the benchmark. |
+
+The ILI is shown as an upper bound, because it treats all NRW as real loss, and it is flagged indicative. The UARL formula is calibrated for systems above 3,000 connections and 25 m pressure, and Dhaka DMAs sit below both. A field study of Ethiopian towns found the same formula gives unrealistically good ILIs in low-pressure systems, which is why we do not lean on it.
+
+We do not estimate leakage from absolute minimum night flow (the BABE method). Dhaka buildings refill underground and rooftop tanks at night, so much of the night inflow is legitimate. An absolute method would call it leakage. We measure the new loss as change against each DMA's own baseline instead.
+
 ## 7. Limitations
 - Synthetic everything; absolute magnitudes are meaningless, so all detection is relative to each DMA's own baseline.
 - Simulated training data encodes our understanding of the signatures; it is not real utility history.

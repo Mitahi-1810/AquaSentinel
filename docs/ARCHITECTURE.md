@@ -93,6 +93,24 @@ Band: high ≥ 0.75, medium ≥ 0.5, low < 0.5. review_required if confidence < 
 an artifact or amplification. No item is ever auto-dispatched: assigning a review_required case returns HTTP 428 unless a
 human sets `confirm_review=true`.
 
+## Water economics (`economics.py`)
+
+After fusion, each item gets an economics block that leaves the rank unchanged:
+
+- water balance: system input, billed metered consumption, NRW in kL and %; a billing-distorted day falls back to the baseline balance;
+- IWA indicators: UARL, ILI upper bound, World Bank Institute band (A to D for developing countries), with a validity flag;
+- the current event: excess kL per day over the DMA's own baseline, cost of waiting in taka per day, people-equivalent, days running, water lost so far and crew-shift payback.
+
+`city_summary` adds these up for the KPI strip. `GET /api/report/water-balance` (JSON or `?format=csv`) gives the per-DMA table for utility managers and the regulator. Assumptions and sources are in the data note.
+
+## Field loop
+
+`/field` is a phone-first page for crew leads, Bangla by default. It lists the cases assigned to the selected crew, the incident location with a maps link, nearby critical sites, the Bangla alert, and the next legal transitions (accept, start, resolve with an outcome, escalate). It calls the same case API with `X-Actor-Role: crew_lead`, so every step lands in the audit trail. `GET /api/outcomes` reads the resolutions back as a hit rate and a list of prediction-versus-finding pairs. That is the labelled history a utility would retrain on.
+
+## Benchmark
+
+`python -m app.benchmark` replays 600 fresh simulated districts day by day through the night-flow threshold rule, CUSUM, the temporal role and the loss model, and scores them on leaks found within 7 days, false alarms and net taka value. See [BENCHMARK.md](BENCHMARK.md).
+
 ## Case workflow
 `new → assigned → acknowledged → in_progress → resolved → closed`, plus `escalated` and `false_positive` (analyst/coordinator only).
 Illegal jumps return 409. Each transition writes `audit_log` (wall time, simulation time, actor, role, from→to, owner, crew, note).

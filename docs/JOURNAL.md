@@ -78,3 +78,15 @@ All 16 slides are published to the deck artifact (https://claude.ai/artifact/SpS
 - [11:21] Cached encoded DMA detail within a ranking generation. Checked case updates, faults, forced recomputation, concurrent reads and unknown DMA handling.
 - [11:23] Reproduced a case-panel race in Chrome. A late Mirpur response appeared under a Dhanmondi selection. Changed the panel to discard superseded responses and clear previous case controls during a selection change.
 - [11:26] Tightened the scenario checks to count explicit copies and echoes separately, compare each unaffected DMA under C, and require a case closure audit entry as well as the work-order closure. Ran the same assertions on the baseline.
+
+## Product push, 2026-12-04 (Dhaka)
+
+Goal from the team after the judges' visit: intelligence and problem understanding carry the rank, so treat this as a product WASA could run tomorrow and prove it beats what exists.
+
+- [11:47] Checked what the data pack supports. Pipe length, population and pressure in kPa are enough for the IWA water balance and the UARL formula. Noticed the night flow runs at about 60% of average hourly flow, which matches Dhaka's overnight tank refilling. Decided not to use absolute minimum-night-flow (BABE) leakage for that reason, and to say so in the product.
+- [11:50] Looked up figures to cite: Dhaka WASA production cost Tk 25 per kL and residential tariff Tk 15.18 per kL (press reports), the BattLeDIM 2020 scoring idea, and a field study showing the UARL formula overstates performance at low pressure.
+- [11:52] Built `app/economics.py`: water balance, indicative ILI with a validity flag, cost of waiting, people-equivalent, water lost so far. It does not touch the ranking, so scenario outcomes cannot move. Mohammadpur Beribadh comes out at Tk 3,700 a day, 987 people's water, ILI 8.2, band C.
+- [11:54] Built `app/benchmark.py`. First run: our single-day model found 99.2% of leaks but raised 12.3% false alarms against 7.3% for the threshold rule. Added the two-night confirmation rule a control room would use: 96.8% found, 3.3% false alarms. Swept the threshold rule from 10% to 30% so we compare against its best setting, and reran on four more seeds. AquaSentinel won on both measures every time.
+- [11:56] Redesigned the operator console in a light style: a stakes strip (taka, kilolitres, people), decision-first detail, an economics strip per district, and an Evidence tab with the benchmark.
+- [11:58] Added a phone-first, Bangla-first field view for crew leads, an IWA water balance report with CSV export, and a field outcome log that reads resolutions back as a hit rate.
+- [12:00] Tested scenarios B and C replayed together in both orders, since the brief says tied teams may be asked to. Both behaviours hold. 27 tests pass. Rebuilt the Docker stack and confirmed the container serves the new build.

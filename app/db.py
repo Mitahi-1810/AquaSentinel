@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS sensor_status(
 CREATE TABLE IF NOT EXISTS dma_flag_overlay(
   id INTEGER PRIMARY KEY AUTOINCREMENT, dma_id TEXT, ts TEXT, flags TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS prediction_log(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, as_of TEXT, data_version INTEGER,
+  dma_id TEXT, model_version TEXT, p_loss REAL, score REAL, confidence REAL, rank INTEGER, features TEXT, ood TEXT);
 CREATE TABLE IF NOT EXISTS cases(
   case_id TEXT PRIMARY KEY, dma_id TEXT, title TEXT, status TEXT, owner TEXT, assigned_to TEXT,
   sent_to TEXT, next_step TEXT, priority_score REAL, rank_at_open INTEGER, wo_id TEXT,

@@ -26,17 +26,24 @@ FEATURES = ["nf_z", "nf_uplift_pct", "loss_z", "cons_z", "inflow_z", "billing_ar
 SITE_W = {"hospital": 1.0, "clinic": 0.8, "school": 0.6, "other": 0.4}
 _model = None
 _model_meta = None
+_active_dir = None  # set by modelops when a challenger is promoted; None means the shipped model in MODEL_DIR
+
+
+def set_active_dir(d):
+    global _model, _model_meta, _active_dir
+    _active_dir, _model, _model_meta = d, None, None
 
 
 def load_model():
     global _model, _model_meta
     if _model is None:
         import lightgbm as lgb
-        path = MODEL_DIR / "loss_model.txt"
+        base = _active_dir or MODEL_DIR
+        path = base / "loss_model.txt"
         if not path.exists():
             raise FileNotFoundError("loss model not trained (run: python -m app.train)")
         _model = lgb.Booster(model_file=str(path))
-        with open(MODEL_DIR / "loss_model_meta.json") as f:
+        with open(base / "loss_model_meta.json") as f:
             _model_meta = json.load(f)
     return _model, _model_meta
 
@@ -61,6 +68,14 @@ def feature_vector(t, h, r):
         "effective_reports": (r or {}).get("effective_reports", 0.0), "n_unique_reports": (r or {}).get("n_unique", 0),
         "social_share": (r or {}).get("social_share", 0.0), "amplified": float(bool((r or {}).get("amplified"))),
     }
+
+
+def _ood(fv):
+    try:
+        from ..modelops import ood
+        return ood(fv)
+    except Exception:
+        return []
 
 
 def predict_loss(fv):
@@ -121,7 +136,7 @@ def run(snap, temporal, hydraulic, reports_out):
         impact = clamp(0.45 * nrw_norm + 0.25 * crit + 0.15 * pop + 0.15 * sla)
         out[dma_id] = {"role": "impact", "available": True, "model_available": p is not None,
                        "loss_probability": round(p, 3) if p is not None else None, "model_top_factors": contrib,
-                       "features": fv, "nrw_band_kl_day": band, "critical_sites": sites, "critical_factor": round(crit, 2),
+                       "features": fv, "ood_features": _ood(fv) if p is not None else [], "nrw_band_kl_day": band, "critical_sites": sites, "critical_factor": round(crit, 2),
                        "population_factor": round(pop, 2), "sla_factor": round(sla, 2), "impact_score": round(impact, 3),
                        "incident_location": {"lat": round(loc[0], 5), "lon": round(loc[1], 5), "from_reports": bool(pts)}}
     return out, model_ok, model_err

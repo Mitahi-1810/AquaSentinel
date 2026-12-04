@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import db, economics, explain, fusion, optimizer
+from . import db, economics, explain, fusion, modelops, optimizer
 from .config import APP_VERSION, POLICY_VERSION, VAR_DIR
 from .db import Faults
 from .logging_setup import log_event, log_warn
@@ -107,6 +107,10 @@ def compute(force=False):
         FUSION_RUNS.labels(mode="fresh").inc()
         QUEUE_REVIEW.set(sum(1 for it in items if it["review_required"]))
         QUEUE_DEGRADED.set(len(degraded))
+        try:
+            modelops.log_predictions(result)
+        except Exception as e:
+            log_warn("pipeline", "could not write prediction log", error=str(e))
         try:
             db.kv_set("last_good_scores", new_good)
             with db.tx() as conn:

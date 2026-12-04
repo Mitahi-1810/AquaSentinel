@@ -36,6 +36,8 @@ def bootstrap(reset=True):
     db.kv_set("last_good_scores", {})
     db.kv_set("replayed", [])
     cases.seed_from_work_orders()
+    from . import modelops
+    modelops.restore_active()  # a reset returns to the shipped model, so scenario replays stay reproducible
     pipeline.invalidate()
     inv = ingest.ingest_csv_file("dma_metrics", DATA_PACK / "samples" / "invalid_ingest.csv", source="samples/invalid_ingest.csv")
     log_event("bootstrap", "baseline loaded", generated_rows=n_gen, invalid_rejected=inv["rejected"])

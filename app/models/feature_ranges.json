@@ -1,0 +1,70 @@
+{
+ "nf_z": [
+  -3.7702,
+  20.5208
+ ],
+ "nf_uplift_pct": [
+  -17.901,
+  70.2025
+ ],
+ "loss_z": [
+  -72.9506,
+  56.5011
+ ],
+ "cons_z": [
+  -3.9014,
+  27.7301
+ ],
+ "inflow_z": [
+  -3.04,
+  23.8412
+ ],
+ "billing_artifact": [
+  0.0,
+  0.994
+ ],
+ "demand_surge": [
+  0.0,
+  1.0
+ ],
+ "cusum_stat": [
+  0.0,
+  61.981
+ ],
+ "trend_pct": [
+  -4.3003,
+  13.2202
+ ],
+ "pressure_signal": [
+  0.0,
+  0.8911
+ ],
+ "unexplained_by_demand": [
+  0.0,
+  0.8692
+ ],
+ "wo_leak_support": [
+  0.0,
+  1.0
+ ],
+ "wo_age_factor": [
+  0.0,
+  0.9776
+ ],
+ "effective_reports": [
+  0.0,
+  3.7249
+ ],
+ "n_unique_reports": [
+  0.0,
+  6.0
+ ],
+ "social_share": [
+  0.0,
+  0.9259
+ ],
+ "amplified": [
+  0.0,
+  1.0
+ ]
+}

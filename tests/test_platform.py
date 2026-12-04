@@ -318,3 +318,38 @@ def test_b_and_c_together_on_same_baseline(client, order):
     assert gul["confidence_band"] == "low" and mdp["confidence_band"] == "low" and gul["frozen"] and mdp["frozen"]
     assert dhn["action"] == "field_verify" and dhn["review_required"] and dhn["confidence"] <= 0.55
     assert gul["rank"] == 1 and mdp["rank"] == 2 and dhn["rank"] == 3
+
+
+def test_prediction_log_and_ood_flag(client):
+    client.get("/api/queue?fresh=1")
+    st = client.get("/api/models").json()
+    assert st["predictions_logged"] >= 8 and st["champion"]["is_shipped"]
+    mdp = client.get("/api/dma/DMA-MDP-007").json()["roles"]["impact"]
+    assert "ood_features" in mdp and any(o["feature"] == "nf_z" for o in mdp["ood_features"])
+
+
+def test_challenger_gate_promote_rollback_audited(client, monkeypatch):
+    from app import modelops
+    # a resolved case becomes a labelled field outcome
+    cid = next(c["case_id"] for c in client.get("/api/cases").json() if c["dma_id"] == "DMA-GUL-014")
+    client.get("/api/queue?fresh=1")
+    for body in ({"to_status": "assigned", "assigned_to": "CREW-N1", "sent_to": "crew_lead_night", "owner": "T", "confirm_review": True},
+                 {"to_status": "acknowledged"}, {"to_status": "in_progress"}, {"to_status": "resolved", "resolution": "leak_repaired"}):
+        assert client.post(f"/api/cases/{cid}/transition", headers=H, json=body).status_code == 200
+    assert len(modelops.labelled_outcomes()) == 1
+    crew = {"X-Actor": "CREW-N1", "X-Actor-Role": "crew_lead"}
+    assert client.post("/api/models/challenger", headers=crew).status_code == 403
+    r = client.post("/api/models/challenger", headers=H).json()
+    assert r["trained_on"]["field_outcomes"] == 1 and "challenger" in r["evaluation"]
+    v = r["model_version"]
+    if not r["gate"]["passed"]:
+        assert client.post(f"/api/models/{v}/promote", headers=H).status_code == 409
+        monkeypatch.setattr(modelops, "gate", lambda a, b: {"passed": True, "checks": []})
+        meta = modelops._meta(modelops.REGISTRY / v); meta["gate"] = {"passed": True, "checks": []}
+        (modelops.REGISTRY / v / "loss_model_meta.json").write_text(__import__("json").dumps(meta))
+    assert client.post(f"/api/models/{v}/promote", headers=H).json()["active"] == v
+    assert client.get("/api/queue").json()["model_version"] == v
+    back = client.post("/api/models/rollback", headers=H).json()
+    assert back["active"] == client.get("/api/models").json()["shipped_version"]
+    actions = [h["action"] for h in client.get("/api/models").json()["history"]]
+    assert {"challenger_trained", "promoted", "rolled_back"} <= set(actions)

@@ -16,3 +16,5 @@ QUEUE_REVIEW = Gauge("aqua_queue_review_required", "Queue items flagged review_r
 QUEUE_DEGRADED = Gauge("aqua_queue_degraded_dmas", "DMAs in degraded (stale/offline) mode")
 CASE_TRANSITIONS = Counter("aqua_case_transitions_total", "Case workflow transitions", ["to_status"])
 SNAPSHOT_SERVED = Counter("aqua_cached_snapshot_served_total", "Responses served from cached snapshot (DB down)")
+MODEL_OOD = Gauge("aqua_model_ood_items", "Ranked items whose features fall outside the loss model's training range")
+PREDICTIONS = Counter("aqua_predictions_logged_total", "Per-DMA predictions written to the prediction log")

@@ -103,7 +103,10 @@ def startup():
         log_event("api", "empty database: bootstrapping baseline from Data_Pack", data_pack=str(DATA_PACK))
         scenarios.bootstrap()
     try:
+        from . import modelops
+        modelops.restore_active()
         impact.load_model()
+        modelops.feature_ranges()
     except Exception as e:
         log_warn("api", "loss model not loaded; fallback ranker will be used", error=str(e))
     pipeline.compute()
@@ -526,3 +529,44 @@ def outcomes():
                                                 "rank_at_open", "updated_at")} for c in rows[-10:]],
             "note": "Each resolved case is a labelled example (prediction at open vs what the crew found). "
                     "Retraining on these replaces simulated episodes with the utility's own history."}
+
+
+# ------------------------------------------------------------------ model operations
+@app.get("/api/models")
+def models_status():
+    from . import modelops
+    return modelops.status()
+
+
+@app.post("/api/models/challenger")
+def models_train(who=Depends(actor)):
+    from . import modelops
+    if who["role"] not in ("coordinator", "nrw_analyst"):
+        raise HTTPException(403, "only an NRW analyst or coordinator can train a challenger")
+    meta = modelops.train_challenger(who["name"], who["role"])
+    return {k: meta[k] for k in ("model_version", "trained_on", "evaluation", "gate", "train_seconds")}
+
+
+@app.post("/api/models/{version}/promote")
+def models_promote(version: str, who=Depends(actor)):
+    from . import modelops
+    if who["role"] not in ("coordinator", "nrw_analyst"):
+        raise HTTPException(403, "only an NRW analyst or coordinator can promote a model")
+    try:
+        out = modelops.promote(version, who["name"], who["role"])
+    except FileNotFoundError:
+        raise HTTPException(404, f"unknown model {version}")
+    except modelops.GateError as e:
+        raise HTTPException(409, str(e))
+    pipeline.invalidate()
+    return out
+
+
+@app.post("/api/models/rollback")
+def models_rollback(who=Depends(actor)):
+    from . import modelops
+    if who["role"] not in ("coordinator", "nrw_analyst"):
+        raise HTTPException(403, "only an NRW analyst or coordinator can roll back a model")
+    out = modelops.rollback(who["name"], who["role"])
+    pipeline.invalidate()
+    return out

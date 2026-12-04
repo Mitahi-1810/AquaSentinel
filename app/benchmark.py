@@ -108,9 +108,11 @@ def _metrics_fv(t):
     return fv
 
 
-def run_benchmark(n=N_EPISODES, seed=SEED):
+def run_benchmark(n=N_EPISODES, seed=SEED, model=None):
     rng = np.random.default_rng(seed)
-    model, meta = load_model()
+    meta = {}
+    if model is None:
+        model, meta = load_model()
     eps = [episode(rng, rng.choice(KINDS, p=PROBS)) for _ in range(n)]
     names = ["mnf_threshold", "cusum", "temporal_role", "aquasentinel", "aquasentinel_confirmed",
              "mnf_threshold_10pct", "mnf_threshold_15pct", "mnf_threshold_30pct"]

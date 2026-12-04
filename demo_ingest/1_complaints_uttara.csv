@@ -1,0 +1,6 @@
+report_id,ts,channel,text,language,landmark,dma_id_hint,lat,lon,duplicate_of
+RPT-DEMO-01,2025-12-01T16:30:00Z,call_center,উত্তরা সেক্টর ৭ এ রাতে পানির চাপ একদম কম,bn,Uttara Sector 7,DMA-UTT-011,23.8751,90.3981,
+RPT-DEMO-02,2025-12-01T16:36:00Z,app,Uttara sector 7 e pani ashche na,en,Uttara,,,,
+RPT-DEMO-03,2025-12-01T16:41:00Z,social,উত্তরা সেক্টর ৭ এ রাতে পানির চাপ একদম কম,bn,Uttara Sector 7,,,,
+RPT-DEMO-04,2025-12-01T16:48:00Z,app,Water leaking on the road near Uttara Sector 7. Call me 01712345678,en,Uttara Sector 7,,23.8745,90.3990,
+RPT-DEMO-05,2025-12-01T16:52:00Z,ward_booth,Mirpur e pani nai,mixed,,,,,

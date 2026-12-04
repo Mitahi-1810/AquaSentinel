@@ -360,3 +360,4 @@ details.evidence>summary .muted{font-weight:400;font-size:12.5px;margin-left:6px
 .casegrid b{font-weight:600;color:var(--ink);font-size:13px}
 @media(max-width:1600px){.casegrid{grid-template-columns:1fr 1fr}}
 .btn:disabled{opacity:.35}
+.actor select{max-width:290px}

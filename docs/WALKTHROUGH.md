@@ -68,6 +68,26 @@ That last loop is the answer to the judges' point about building a system around
 - Green NORMAL or amber DEGRADED badge: the platform's own health in one word.
 - "Acting as" menu: switch between coordinator, crew lead and NRW analyst. Every action is recorded under the chosen person. (Brief: users and roles.)
 
+### Three people, three screens
+Switch "You are" in the top right. The tabs and the home screen change, and the server enforces the same rules, so a refused button is also refused by the API.
+
+| Who | Home screen | What they can do | What they cannot do |
+|---|---|---|---|
+| Control-room coordinator | **Tonight**: the headline, then "Needs your decision" | send crews, answer help requests, close finished work | train or promote the model |
+| NRW analyst | **Desk review**: unclear signals to settle without a crew | mark "not a leak" with a reason, pass a case to the coordinator ("Needs a crew"), run the Model tab | send a crew |
+| Crew lead (one per crew) | **My jobs**: their crew's jobs, in order, with a map and the Bangla message | accept, start, report what they found, ask for help | open cases, send crews, touch another crew's job |
+
+**How the work moves between them:**
+1. The coordinator sees "Send Night Acoustic Crew 1 to Mohammadpur Beribadh?" with the facts, the plan and the taka cost, and presses **Send crew**.
+2. The crew lead sees the job, presses **Accept**, then **I'm on site**, then **Finished** and picks what they found.
+3. If they found a leak that needs digging, it goes back to the coordinator as "Help asked for". Otherwise the coordinator gets "Work finished", with one button to close it.
+4. The result is saved as a training example for the model, and the district is not proposed again until new readings show a problem.
+5. Unclear signals, such as Scenario B's ten complaints from four people, go to the analyst's desk instead. The analyst decides "not a leak" or "needs a crew", and "needs a crew" lands at the top of the coordinator's list.
+
+Every card is written in plain words: what's happening ("Probably a hidden leak."), the facts behind it, the plan, and how sure the system is ("very likely", "fairly likely", "unsure"). The technical evidence is still one click away under **Show the evidence**. It opens by default for the analyst.
+
+**Demo moment (10 seconds).** Switch to "Crew lead · Night Acoustic Crew 1", open City view, click Mirpur-10. The buttons are greyed out, with the reason underneath: "This job belongs to another crew. Only the control-room coordinator can send a crew." Switch back to the coordinator and they work.
+
 ### Command tab (the main screen)
 
 **The headline.** One big sentence built from live data, for example "Leaks are costing Tk 4,800 a day. Start with Mohammadpur Beribadh." The line under it says what to do and how sure the system is. If the data goes stale, the background turns warm and the sentence changes. If the database is down, it says so.
@@ -197,6 +217,7 @@ Each beat says what to say and where to point.
 | One role down → fuse the rest | System → role checkboxes |
 | Observability | Grafana (port 3000), /metrics, /ready |
 | System around the prediction | Model tab: prediction log, unfamiliar-input flags, challenger, gate, promote, rollback |
+| Users and roles | "You are" switcher: each role has its own home, tabs and permissions (server-enforced, tested) |
 | Where is each requirement? | Explain switch in the top bar |
 | Load test | docs/LOADTEST.md: about 1,300 to 1,900 requests a second, 0 errors |
 | Safe wording, no theft claims | "suspected loss", "needs verification" everywhere |
@@ -210,7 +231,7 @@ Each beat says what to say and where to point.
 **How do you know it's good?** Three ways:
 - the Evidence tab benchmark against the industry rule;
 - the holdout self-test from the data pack (the injected leak is caught at P 0.999, and the negative control is left alone at P 0.009);
-- all five scenarios behave as the brief requires, with 29 automated tests.
+- all five scenarios behave as the brief requires, with 34 automated tests.
 
 **Your data is synthetic. Doesn't that make the results meaningless?** It limits them, and we say so on screen. That's why we measure change against each DMA's own baseline rather than absolute numbers, and why the field outcome log exists: it collects the real labels a utility would retrain on.
 

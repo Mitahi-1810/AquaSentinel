@@ -153,3 +153,24 @@ def test_health_metrics(client):
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/ready").status_code == 200
     assert "aqua_http_requests_total" in client.get("/metrics").text
+
+
+def test_readiness_tracks_ranking_failure_and_recovery(client, monkeypatch):
+    from app import pipeline
+
+    def unavailable():
+        raise RuntimeError("ranking unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pipeline, "compute", unavailable)
+        response = client.get("/ready")
+        assert response.status_code == 503
+        assert response.json()["status"] == "not_ready"
+        assert response.json()["checks"]["database"] == "ok"
+        assert "ranking unavailable" in response.json()["checks"]["pipeline"]
+        assert client.get("/health").status_code == 200
+    assert client.get("/ready").json()["status"] == "ready"
+    client.post("/api/admin/faults", json={"model_down": True})
+    degraded = client.get("/ready")
+    assert degraded.status_code == 200
+    assert degraded.json()["status"] == "degraded"

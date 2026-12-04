@@ -69,3 +69,7 @@ Key observations that shaped the design:
 ## Deck finished
 
 All 16 slides are published to the deck artifact (https://claude.ai/artifact/SpSkq1DeGdtoJhs5bv7qCE). The speaker notes on each slide are the talk script. The last four slides cover operations and the load test, the A to E scenario table, known limits with next steps, and the close: "It doesn't send the crew. It tells a person where to look, why, and how sure it is." The close ends by offering to replay scenario B or C live.
+
+## Improvement pass, 2026-12-04 (Dhaka)
+
+- [11:18] Fixed readiness after a ranking exception. The same injected failure returned HTTP 200 at the baseline. A role-level fallback can still serve operators.

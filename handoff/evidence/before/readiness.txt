@@ -1,0 +1,140 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_readiness_tracks_ranking_failure_and_recovery ______________
+
+client = <starlette.testclient.TestClient object at 0x11f5730e0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x12301f490>
+
+    def test_readiness_tracks_ranking_failure_and_recovery(client, monkeypatch):
+        from app import pipeline
+    
+        def unavailable():
+            raise RuntimeError("ranking unavailable")
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(pipeline, "compute", unavailable)
+            response = client.get("/ready")
+>           assert response.status_code == 503
+E           assert 200 == 503
+E            +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_platform.py:167: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.api", "msg": "empty database: bootstrapping baseline from Data_Pack", "data_pack": "/private/tmp/aquasentinel-d9846a8/Data_Pack"}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "dma_master", "source": "starter:dma_master.csv", "accepted": 8, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "landmark_gazetteer", "source": "starter:landmark_gazetteer.csv", "accepted": 8, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "critical_sites", "source": "starter:critical_sites.csv", "accepted": 5, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "crews", "source": "starter:crews.csv", "accepted": 5, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "dma_metrics", "source": "starter:dma_metrics.csv", "accepted": 17, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "citizen_reports", "source": "starter:citizen_reports.csv", "accepted": 5, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "work_orders", "source": "starter:work_orders.csv", "accepted": 4, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "pressure_events", "source": "starter:pressure_events.csv", "accepted": 3, "rejected": 0}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0001", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0002", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0002", "action": "imported_status", "actor": "system:ingest", "actor_role": "system", "from_status": "new", "to_status": "assigned"}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0003", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0004", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:19Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 2, "errors": ["metered_consumption_kl: -50.0 is less than the minimum of 0"]}
+{"ts": "2026-12-04T05:18:19Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 3, "errors": ["ts: invalid timestamp ('not-a-timestamp')"]}
+{"ts": "2026-12-04T05:18:19Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 4, "errors": ["dma_id: unknown DMA 'DMA-XXX-999' (not in dma_master)"]}
+{"ts": "2026-12-04T05:18:19Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 5, "errors": ["data_quality_flags/0: 'unknown_flag' is not one of ['ok', 'estimated', 'stale', 'interpolated', 'billing_batch']"]}
+{"ts": "2026-12-04T05:18:19Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 6, "errors": ["metered_consumption_kl: not a number ('abc')", "metered_consumption_kl: 'abc' is not of type 'number'"]}
+{"ts": "2026-12-04T05:18:19Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 7, "errors": ["dma_id: required value missing", "(root): 'dma_id' is a required property"]}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "accepted": 0, "rejected": 6}
+{"ts": "2026-12-04T05:18:19Z", "level": "INFO", "logger": "aqua.bootstrap", "msg": "baseline loaded", "generated_rows": 280, "invalid_rejected": 6}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.fusion", "msg": "ranking computed", "as_of": "2025-12-01T16:14:00Z", "mode": "normal", "ms": 707.5, "top": [["DMA-GUL-014", 79.5, "high"], ["DMA-MDP-007", 68.5, "medium"], ["DMA-JTR-002", 25.4, "medium"]], "review_required": 0, "roles": {"temporal": "ok", "hydraulic": "ok", "reports": "ok", "impact": "ok", "loss_model": "ok"}}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.api", "msg": "AquaSentinel started", "version": "1.0.0", "policy": "fusion-policy-1.4"}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "dma_master", "source": "starter:dma_master.csv", "accepted": 8, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "landmark_gazetteer", "source": "starter:landmark_gazetteer.csv", "accepted": 8, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "critical_sites", "source": "starter:critical_sites.csv", "accepted": 5, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "crews", "source": "starter:crews.csv", "accepted": 5, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "dma_metrics", "source": "starter:dma_metrics.csv", "accepted": 17, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "citizen_reports", "source": "starter:citizen_reports.csv", "accepted": 5, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "work_orders", "source": "starter:work_orders.csv", "accepted": 4, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "pressure_events", "source": "starter:pressure_events.csv", "accepted": 3, "rejected": 0}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0001", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0002", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0002", "action": "imported_status", "actor": "system:ingest", "actor_role": "system", "from_status": "new", "to_status": "assigned"}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0003", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.case", "msg": "audit", "entity_type": "case", "entity_id": "CASE-0004", "action": "created", "actor": "system:ingest", "actor_role": "system", "from_status": null, "to_status": "new"}
+{"ts": "2026-12-04T05:18:20Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 2, "errors": ["metered_consumption_kl: -50.0 is less than the minimum of 0"]}
+{"ts": "2026-12-04T05:18:20Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 3, "errors": ["ts: invalid timestamp ('not-a-timestamp')"]}
+{"ts": "2026-12-04T05:18:20Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 4, "errors": ["dma_id: unknown DMA 'DMA-XXX-999' (not in dma_master)"]}
+{"ts": "2026-12-04T05:18:20Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 5, "errors": ["data_quality_flags/0: 'unknown_flag' is not one of ['ok', 'estimated', 'stale', 'interpolated', 'billing_batch']"]}
+{"ts": "2026-12-04T05:18:20Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 6, "errors": ["metered_consumption_kl: not a number ('abc')", "metered_consumption_kl: 'abc' is not of type 'number'"]}
+{"ts": "2026-12-04T05:18:20Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 7, "errors": ["dma_id: required value missing", "(root): 'dma_id' is a required property"]}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.ingest", "msg": "ingest run", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "accepted": 0, "rejected": 6}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.bootstrap", "msg": "baseline loaded", "generated_rows": 280, "invalid_rejected": 6}
+{"ts": "2026-12-04T05:18:20Z", "level": "INFO", "logger": "aqua.fusion", "msg": "ranking computed", "as_of": "2025-12-01T16:14:00Z", "mode": "normal", "ms": 20.3, "top": [["DMA-GUL-014", 79.5, "high"], ["DMA-MDP-007", 68.5, "medium"], ["DMA-JTR-002", 25.4, "medium"]], "review_required": 0, "roles": {"temporal": "ok", "hydraulic": "ok", "reports": "ok", "impact": "ok", "loss_model": "ok"}}
+------------------------------ Captured log setup ------------------------------
+INFO     aqua.api:logging_setup.py:42 empty database: bootstrapping baseline from Data_Pack
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.bootstrap:logging_setup.py:42 baseline loaded
+WARNING  matplotlib:__init__.py:541 /Users/mitahi1810/.matplotlib is not a writable directory
+WARNING  matplotlib:__init__.py:554 Matplotlib created a temporary cache directory at /var/folders/y1/m2zrq70s2zxdl8_hc2lm4tyr0000gn/T/matplotlib-q1xct2jo because there was an issue with the default path (/Users/mitahi1810/.matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+INFO     aqua.fusion:logging_setup.py:42 ranking computed
+INFO     aqua.api:logging_setup.py:42 AquaSentinel started
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+INFO     aqua.case:logging_setup.py:42 audit
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+WARNING  aqua.ingest:logging_setup.py:46 row rejected
+INFO     aqua.ingest:logging_setup.py:42 ingest run
+INFO     aqua.bootstrap:logging_setup.py:42 baseline loaded
+INFO     aqua.fusion:logging_setup.py:42 ranking computed
+=============================== warnings summary ===============================
+app/main.py:99
+  /private/tmp/aquasentinel-d9846a8/app/main.py:99: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+../../../Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/fastapi/applications.py:5039
+  /Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_platform.py::test_readiness_tracks_ranking_failure_and_recovery
+1 failed, 14 deselected, 2 warnings in 2.38s

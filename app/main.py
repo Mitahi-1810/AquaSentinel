@@ -134,7 +134,7 @@ def ready():
         checks["as_of"] = res["as_of"]
     except Exception as e:
         checks["pipeline"] = f"error: {e}"
-    ok = checks.get("database") == "ok"
+    ok = checks.get("database") == "ok" and "pipeline" not in checks
     status = "ready" if ok and all(v == "ok" for k, v in checks.items() if k.startswith("role:")) else ("degraded" if ok else "not_ready")
     return JSONResponse({"status": status, "checks": checks, "faults": Faults.as_dict()}, status_code=200 if ok else 503)
 

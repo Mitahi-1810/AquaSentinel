@@ -12,3 +12,5 @@ All faults can be injected live from System & Resilience in the UI (or `POST /ap
 | Stale / offline feed (per DMA) | degraded mode for that DMA only; rank frozen at last live; confidence capped; sensor-check action | replay C | banner, chips, `aqua_queue_degraded_dmas` |
 | Malformed scenario JSON | rejected and logged as a whole (schema + DMA + timestamp checks) | drop a bad JSON into `var/inbox/` | moved to `var/inbox/rejected/` |
 | Process crash | Docker `restart: unless-stopped` + healthcheck; k8s liveness/readiness probes; state persists in a volume | `docker kill` the app | compose restarts it |
+
+If ranking raises an exception, readiness returns HTTP 503 with the pipeline error. Liveness remains available. A working fallback ranker still returns HTTP 200 with degraded status. The readiness regression test exercises failure, recovery and fallback.

@@ -424,6 +424,7 @@ def test_inbox_hands_work_from_role_to_role(client):
     client.post(f"/api/cases/{cid}/transition", headers=N1, json={"to_status": "resolved", "resolution": "leak_repaired"})
     coord = client.get("/api/inbox", headers=COORD).json()
     assert any(t["kind"] == "close" and t["dma_id"] == "DMA-GUL-014" for t in coord["tasks"])
+    assert [t["kind"] for t in coord["tasks"] if t["dma_id"] == "DMA-GUL-014"] == ["close"]
     client.post(f"/api/cases/{cid}/transition", headers=COORD, json={"to_status": "closed"})
     coord = client.get("/api/inbox", headers=COORD).json()
     assert not any(t["dma_id"] == "DMA-GUL-014" and t["kind"] == "trip" for t in coord["tasks"])

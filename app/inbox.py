@@ -150,7 +150,8 @@ def build(res, who):
         # 2. proposed crew trips
         for a in plan.get("assignments") or []:
             it, c = items.get(a["dma_id"]), open_cases.get(a["dma_id"])
-            if not it or (c and (c["status"] in ACTIVE and c.get("assigned_to") == a["crew_id"] or c["status"] == "escalated")):
+            if not it or (c and (c["status"] in ACTIVE and c.get("assigned_to") == a["crew_id"]
+                                 or c["status"] in ("escalated", "resolved", "false_positive"))):
                 continue
             if a["dma_id"] in done_version and not c:
                 d = done_version[a["dma_id"]]

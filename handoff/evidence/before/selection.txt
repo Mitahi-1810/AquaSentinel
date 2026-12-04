@@ -1,0 +1,10 @@
+{
+  "selected": "DMA-DHN-003",
+  "heading": "DMA-MDP-007: Mirpur-10 Block A",
+  "oldActionsVisible": true
+}
+Traceback (most recent call last):
+  File "/Users/mitahi1810/NSU NeuraHack Final/handoff/tools/selection_check.py", line 85, in <module>
+    assert result["selected"] in result["heading"] and not result["oldActionsVisible"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

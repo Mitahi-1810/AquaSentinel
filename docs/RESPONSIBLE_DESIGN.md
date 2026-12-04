@@ -49,3 +49,5 @@ Enforced in code, not just in the UI
 - All input validated (schemas, pydantic models, size limit on raw uploads); report text is HTML-escaped in the UI.
 - No hard-coded secrets: `ADMIN_TOKEN` (optional, protects scenario/fault/reset endpoints) and the Grafana admin password come from the environment.
 - Container runs as a non-root user.
+
+When the operator selects another DMA, the detail panel clears the previous case controls while it loads. A late response from an earlier selection cannot replace the current evidence or controls. The delayed-response browser check runs against the actual queue.

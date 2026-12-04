@@ -76,3 +76,4 @@ All 16 slides are published to the deck artifact (https://claude.ai/artifact/SpS
 - [11:19] Changed fallback publication to preserve a complete previous ranking for readers during replacement. Tested a reader held across scenario C and a failed rename.
 - [11:20] Evaluated the shipped model on a predeclared fresh simulator seed. The stale subset has higher Brier loss. Recorded reliability-bin counts and corrected the interpretation of the historical hydraulic-only score.
 - [11:21] Cached encoded DMA detail within a ranking generation. Checked case updates, faults, forced recomputation, concurrent reads and unknown DMA handling.
+- [11:23] Reproduced a case-panel race in Chrome. A late Mirpur response appeared under a Dhanmondi selection. Changed the panel to discard superseded responses and clear previous case controls during a selection change.

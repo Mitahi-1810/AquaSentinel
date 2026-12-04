@@ -86,8 +86,24 @@ function spark(series, key, base, label, color) {
 }
 
 // ------------------------------------------------------------------ detail
+let detailRequest = 0;
 async function loadDetail(dma) {
-  try { S.detail = await api(`/api/dma/${dma}`); renderDetail(); } catch (e) { $("#detail").innerHTML = `<div class="empty bad">${esc(e.message)}</div>`; }
+  if (S.sel !== dma) return;
+  const request = ++detailRequest;
+  if (S.detail?.item.dma_id !== dma) {
+    S.detail = null;
+    $("#detail").textContent = `Loading evidence for ${dma}…`;
+  }
+  try {
+    const detail = await api(`/api/dma/${dma}`);
+    if (request !== detailRequest || S.sel !== dma) return;
+    S.detail = detail;
+    renderDetail();
+  } catch (e) {
+    if (request !== detailRequest || S.sel !== dma) return;
+    S.detail = null;
+    $("#detail").innerHTML = `<div class="empty bad">${esc(e.message)}</div>`;
+  }
 }
 function roleTile(name, title, r, scoreKey, lines) {
   if (!r) return `<div class="role down"><h4>${title}<span class="bad">DOWN</span></h4><div class="small bad">Role unavailable: fused without it, gap surfaced.</div></div>`;

@@ -484,8 +484,7 @@ async function renderSystem() {
   $("#healthBox").innerHTML = `<div class="${ready.status === "ready" ? "ok" : "warn-t"}"><b>${ready.status === "ready" ? "Everything is working." : "Running with parts missing. The rest carries on."}</b></div>` +
     Object.entries(CHK).map(([k, n]) => { const v = (ready.checks || {})[k]; return v === undefined ? "" : `<div class="small">${v === "ok" ? "✓" : "✕"} ${n}${v === "ok" ? "" : `: <span class="warn-t">${esc(String(v))}</span>`}</div>`; }).join("") +
     ((ready.checks || {}).degraded_dmas || []).map((d) => `<div class="small warn-t">Old readings: ${esc(dname(d))}</div>`).join("");
-  const f = sys.faults; $("#fModel").checked = f.model_down; $("#fDb").checked = f.db_down;
-  document.querySelectorAll(".fRole").forEach((c) => c.checked = f.roles_down.includes(c.value));
+  if (Date.now() - (S.faultAt || 0) > 3000) showFaults(sys.faults); // a redraw started before a click must not undo it
   $("#eventsBox").innerHTML = ev.map((e) => `<div>${esc(dhaka(e.ts))} ${e.kind === "fusion_decision" ? `ranked <b>${esc(dname(e.payload.dma_id))}</b> #${e.payload.rank}, priority ${Math.round(e.payload.score)}, ${esc(SURE_TXT[e.payload.confidence >= 0.75 ? "high" : e.payload.confidence >= 0.5 ? "medium" : "low"] || "")}` : `<b>${esc(e.kind.replace(/_/g, " "))}</b> ${esc(e.payload.scenario || "")}`}</div>`).join("") || `<div class="small muted">Nothing yet.</div>`;
 }
 // ------------------------------------------------------------------ evidence
@@ -538,10 +537,23 @@ async function renderEvidence() {
     <tr><td>Leakage index</td><td>IWA UARL = (18·Lm + 0.8·Nc)·P with connections ≈ population / ${a.persons_per_connection ?? 40}. Shown as an upper bound and flagged indicative: Dhaka districts sit below the formula's calibrated range (3,000 connections, 25 m).</td></tr>
     <tr><td>Why not absolute night flow</td><td>Dhaka buildings refill underground and rooftop tanks overnight, so much of the night inflow is legitimate. Absolute minimum-night-flow methods would call that leakage. We measure change against each district's own baseline instead.</td></tr></table>`;
 }
-async function setFaults() {
-  const body = { model_down: $("#fModel").checked, db_down: $("#fDb").checked, roles_down: [...document.querySelectorAll(".fRole:checked")].map((c) => c.value) };
-  try { await api("/api/admin/faults", { method: "POST", body: JSON.stringify(body) }); toast("Fault state updated"); } catch (e) { toast(esc(e.message), true); }
-  await refresh();
+function showFaults(f) {
+  $("#fModel").checked = f.model_down; $("#fDb").checked = f.db_down;
+  document.querySelectorAll(".fRole").forEach((c) => c.checked = f.roles_down.includes(c.value));
+}
+// Change only the switch that was pressed, on top of the server's current state, so two screens can't undo each other.
+async function setFaults(ev) {
+  const el = ev.target; S.faultAt = Date.now();
+  try {
+    const cur = (await api("/api/system")).faults, body = {};
+    if (el.id === "fModel") body.model_down = el.checked;
+    else if (el.id === "fDb") body.db_down = el.checked;
+    else body.roles_down = el.checked ? [...new Set([...cur.roles_down, el.value])] : cur.roles_down.filter((r) => r !== el.value);
+    const f = await api("/api/admin/faults", { method: "POST", body: JSON.stringify(body) });
+    S.faultAt = Date.now(); showFaults(f);
+    toast(el.checked ? `Switched off on purpose: ${esc(el.closest("label").textContent.trim())}. Watch the Tonight screen.` : "Back on.");
+  } catch (e) { toast(esc(e.message), true); }
+  await refresh(); renderInbox().catch(() => {});
 }
 ["#fModel", "#fDb"].forEach((s) => $(s).onchange = setFaults); document.querySelectorAll(".fRole").forEach((c) => c.onchange = setFaults);
 $("#resetBtn").onclick = async () => { if (!confirm("Reset to baseline? All replayed scenarios and case changes are cleared.")) return; await api("/api/reset", { method: "POST" }); toast("Baseline reloaded"); S.sel = null; await refresh(); renderSystem(); };

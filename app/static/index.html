@@ -3,103 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AquaSentinel: NRW & Leak Command</title>
+<title>AquaSentinel · Water loss command</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z' fill='%231d63ed'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="logo">◈</span> AquaSentinel <small>NRW &amp; Leak Prioritization Command</small></div>
-  <div class="clock" id="clock">-</div>
-  <div id="modeBadge" class="badge">-</div>
-  <div class="roles" id="roleHealth"></div>
-  <div class="actor">
-    <label>Acting as</label>
-    <select id="actorSel">
-      <option value="coordinator|Coordinator-1">Control-room coordinator</option>
-      <option value="crew_lead|CrewLead-N1">Crew / leak detection lead</option>
-      <option value="nrw_analyst|Analyst-1">NRW analyst</option>
-    </select>
+<header class="nav">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 6.5 9 11.3 9 16a9 9 0 0 1-18 0c0-4.7 4-9.5 9-16z" fill="#1d63ed"/><path d="M11.5 19.5a4.5 4.5 0 0 0 4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    AquaSentinel
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="command" class="active">Command</button>
+    <button data-tab="cases">Cases</button>
+    <button data-tab="reports">Citizen reports</button>
+    <button data-tab="dispatch">Crews</button>
+    <button data-tab="evidence">Evidence</button>
+    <button data-tab="ingest">Data</button>
+    <button data-tab="system">System</button>
+  </nav>
+  <div class="nav-r">
+    <span class="clock" id="clock">-</span>
+    <span id="modeBadge" class="badge">-</span>
+    <span class="actor">
+      <select id="actorSel" title="Acting as (written to the audit trail)">
+        <option value="coordinator|Coordinator-1">Control-room coordinator</option>
+        <option value="crew_lead|CrewLead-N1">Crew lead</option>
+        <option value="nrw_analyst|Analyst-1">NRW analyst</option>
+      </select>
+    </span>
   </div>
 </header>
 <div id="banner" class="banner hidden"></div>
-<nav class="tabs" id="tabs">
-  <button data-tab="command" class="active">Command</button>
-  <button data-tab="cases">Cases &amp; Audit</button>
-  <button data-tab="reports">Citizen reports</button>
-  <button data-tab="dispatch">Crews &amp; Dispatch</button>
-  <button data-tab="ingest">Ingest &amp; Data</button>
-  <button data-tab="system">System &amp; Resilience</button>
-</nav>
 
 <main>
   <section id="tab-command" class="tab active">
+    <div class="page-h">
+      <div>
+        <h1>Where to look next</h1>
+        <p>Every district metered area ranked by likely water loss and what it puts at risk. The system proposes; a person decides.</p>
+      </div>
+      <div class="roles" id="roleHealth"></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
     <div class="cmd-grid">
       <aside class="panel queue">
-        <div class="panel-h">Ranked investigation queue <span id="queueMeta" class="muted"></span></div>
+        <div class="panel-h">Investigation queue <span id="queueMeta" class="muted"></span></div>
         <div id="queueList"></div>
       </aside>
-      <section class="panel detail" id="detail"><div class="empty">Select a queue item</div></section>
+      <section class="panel detail" id="detail"><div class="empty">Select a district</div></section>
       <aside class="side">
-        <div class="panel"><div class="panel-h">Ward map <span class="muted">(synthetic geometry)</span></div><div id="map"></div>
-          <div class="legend"><span class="dot hi"></span>high conf <span class="dot me"></span>medium <span class="dot lo"></span>low <span class="sq"></span>critical site <span class="dot rp"></span>report</div></div>
-        <div class="panel"><div class="panel-h">Crew-constrained dispatch proposal</div><div id="dispatchMini"></div></div>
+        <div class="panel"><div class="panel-h">Map <span class="muted">synthetic geometry</span></div><div id="map"></div>
+          <div class="legend"><span><span class="dot hi"></span> high confidence</span><span><span class="dot me"></span> medium</span><span><span class="dot lo"></span> low</span><span><span class="sq"></span> critical site</span><span><span class="dot rp"></span> report</span></div></div>
+        <div class="panel"><div class="panel-h">Crew proposal <span class="muted">needs approval</span></div><div id="dispatchMini"></div></div>
       </aside>
     </div>
   </section>
 
   <section id="tab-cases" class="tab">
+    <div class="page-h"><div><h1>Cases and audit trail</h1><p>Every assignment, hand-off and closure, with who did it and when. Nothing is dispatched without a named person.</p></div>
+      <a class="btn ghost" href="/api/audit/export">Export audit CSV</a></div>
     <div class="two-col">
-      <div class="panel"><div class="panel-h">Cases <a class="btn sm" href="/api/audit/export">Export audit CSV</a></div><div id="casesTable"></div></div>
+      <div class="panel"><div class="panel-h">Cases</div><div id="casesTable"></div></div>
       <div class="panel"><div class="panel-h">Audit trail <span class="muted" id="auditFor">(all)</span></div><div id="auditList"></div></div>
     </div>
   </section>
 
   <section id="tab-reports" class="tab">
-    <div class="panel"><div class="panel-h">Citizen reports: NLP view (language re-detection, symptoms, DMA resolution, dedup)</div><div id="reportsTable"></div></div>
-    <div class="panel"><div class="panel-h">Needs human review (ambiguous / unresolved location)</div><div id="reportsReview"></div></div>
+    <div class="page-h"><div><h1>Citizen reports</h1><p>Bangla, English and Banglish reports read for symptoms and place, re-checked for language, and collapsed when the same complaint is echoed across channels.</p></div></div>
+    <div class="panel"><div class="panel-h">All reports</div><div id="reportsTable"></div></div>
+    <div class="panel"><div class="panel-h">Needs a person <span class="muted">ambiguous or unresolved location</span></div><div id="reportsReview"></div></div>
   </section>
 
   <section id="tab-dispatch" class="tab">
+    <div class="page-h"><div><h1>Crews and dispatch</h1><p>A shift-aware optimizer proposes who goes where. It never dispatches: the coordinator approves every assignment.</p></div></div>
     <div class="panel"><div class="panel-h">Crews on record</div><div id="crewsTable"></div></div>
-    <div class="panel"><div class="panel-h">Optimizer proposal (scipy MILP): <b>requires coordinator approval</b>, never auto-dispatched</div><div id="dispatchFull"></div></div>
+    <div class="panel"><div class="panel-h">Optimizer proposal <span class="muted">scipy MILP · requires coordinator approval</span></div><div id="dispatchFull"></div></div>
+  </section>
+
+  <section id="tab-evidence" class="tab">
+    <div class="page-h"><div><h1>Does it beat what utilities use today?</h1><p>The same daily district data, run one day at a time through the rule most DMA programmes use, a statistical change detector, and AquaSentinel. Scored on leaks found, days to detection, wasted crew trips and taka.</p></div></div>
+    <div id="benchBox"></div>
+    <div class="two-col">
+      <div class="panel"><div class="panel-h">Loss model validation <span class="muted">LightGBM, out-of-fold</span></div><div id="modelBox"></div></div>
+      <div class="panel"><div class="panel-h">Water economics method <span class="muted">IWA water balance</span></div><div id="econMethod"></div></div>
+    </div>
   </section>
 
   <section id="tab-ingest" class="tab">
+    <div class="page-h"><div><h1>Data intake</h1><p>Every file is checked against the data pack schemas. Bad rows are rejected with a reason and logged; good rows still load.</p></div></div>
     <div class="two-col">
-      <div class="panel"><div class="panel-h">Upload data (schema-validated)</div>
+      <div class="panel"><div class="panel-h">Upload a file</div>
         <form id="uploadForm" class="form">
           <select name="entity"><option>dma_metrics</option><option>citizen_reports</option><option>work_orders</option><option>pressure_events</option><option>crews</option><option>critical_sites</option><option>landmark_gazetteer</option></select>
           <input type="file" name="file" accept=".csv">
           <button class="btn">Ingest</button>
         </form>
-        <div class="muted small">Also: CLI <code>python -m app.cli ingest file.csv</code> or drop files into <code>var/inbox/</code> (file watcher).</div>
+        <div class="callout">Also from the command line: <code>python -m app.cli ingest file.csv</code>, or drop files into <code>var/inbox/</code>.</div>
         <pre id="uploadResult" class="mono small"></pre>
-        <div class="panel-h">Ingest runs</div><div id="runsTable"></div>
+        <h3>Ingest runs</h3><div id="runsTable"></div>
       </div>
-      <div class="panel"><div class="panel-h">Rejected rows (validated &amp; logged)</div><div id="rejectsTable"></div></div>
+      <div class="panel"><div class="panel-h">Rejected rows</div><div id="rejectsTable"></div></div>
     </div>
   </section>
 
   <section id="tab-system" class="tab">
+    <div class="page-h"><div><h1>System and resilience</h1><p>Replay the brief's scenarios, break things on purpose, and watch the platform degrade in the open.</p></div>
+      <div class="row"><a class="btn ghost sm" href="/metrics" target="_blank">Prometheus metrics</a><a class="btn ghost sm" href="/ready" target="_blank">Readiness</a><a class="btn ghost sm" href="/docs" target="_blank">API docs</a></div></div>
     <div class="three-col">
       <div class="panel"><div class="panel-h">Scenario replay</div>
         <div id="scenarioBtns"></div>
-        <div class="row"><button class="btn warn" id="resetBtn">Reset to baseline</button><button class="btn" id="holdoutBtn">Holdout self-test</button><button class="btn" id="invalidBtn">Run invalid-ingest test</button></div>
+        <div class="row"><button class="btn warn" id="resetBtn">Reset to baseline</button><button class="btn ghost" id="holdoutBtn">Holdout self-test</button><button class="btn ghost" id="invalidBtn">Invalid-ingest test</button></div>
         <pre id="scenarioResult" class="mono small"></pre>
       </div>
-      <div class="panel"><div class="panel-h">Resilience: fault injection</div>
-        <label class="chk"><input type="checkbox" id="fModel"> Loss model service down → fallback ranker</label>
-        <label class="chk"><input type="checkbox" id="fDb"> Database down → cached read-only snapshot</label>
-        <div class="muted small">Take a role down (remaining roles are fused, gap surfaced):</div>
-        <label class="chk"><input type="checkbox" class="fRole" value="temporal"> Temporal</label>
-        <label class="chk"><input type="checkbox" class="fRole" value="hydraulic"> Hydraulic</label>
-        <label class="chk"><input type="checkbox" class="fRole" value="reports"> Reports NLP</label>
+      <div class="panel"><div class="panel-h">Fault injection</div>
+        <label class="chk"><input type="checkbox" id="fModel"> Loss model down: switch to fallback ranker</label>
+        <label class="chk"><input type="checkbox" id="fDb"> Database down: serve last snapshot read-only</label>
+        <div class="callout">Take one role down. The others are fused and the gap is shown on every item.</div>
+        <label class="chk"><input type="checkbox" class="fRole" value="temporal"> Temporal anomaly</label>
+        <label class="chk"><input type="checkbox" class="fRole" value="hydraulic"> Hydraulic stress</label>
+        <label class="chk"><input type="checkbox" class="fRole" value="reports"> Citizen reports</label>
         <label class="chk"><input type="checkbox" class="fRole" value="impact"> Impact ranker</label>
-        <div class="panel-h">Health</div><pre id="healthBox" class="mono small"></pre>
-        <div class="small"><a href="/metrics" target="_blank">/metrics (Prometheus)</a> · <a href="/ready" target="_blank">/ready</a> · <a href="/docs" target="_blank">API docs</a></div>
+        <h3>Readiness</h3><pre id="healthBox" class="mono small"></pre>
       </div>
-      <div class="panel"><div class="panel-h">Loss model (LightGBM): validation</div><div id="modelBox"></div>
-        <div class="panel-h">Recent fusion / scenario events</div><div id="eventsBox" class="small"></div></div>
+      <div class="panel"><div class="panel-h">Recent decisions</div><div id="eventsBox" class="small"></div></div>
     </div>
   </section>
 </main>

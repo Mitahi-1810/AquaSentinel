@@ -8,7 +8,7 @@ Plan
 3. [x] Analyst home "Desk review": not-a-leak / needs-a-crew decisions
 4. [x] Crew lead home "My jobs": accept, start, done with outcome, need help
 5. [x] Plain-language labels, evidence folded under "Show the evidence", tabs per role
-6. [ ] Tests, screenshots, Docker rebuild, docs (WALKTHROUGH), commit
+6. [x] Tests, screenshots, Docker rebuild, docs (WALKTHROUGH), commit
 
 Log
 - Permissions table (app/permissions.py) enforced on case open/transition and model actions; /api/me. 31 tests pass.
@@ -16,3 +16,4 @@ Log
 - Frontend: role-aware tabs, You-are switcher, coordinator 'Needs your decision' inbox, analyst Desk review, crew My jobs with map; plain labels; evidence folded; permission-aware buttons with reasons. End-to-end browser run passed with no errors.
 - Fixed: closed districts were re-proposed; review reasons translated to plain words. 34 tests pass.
 - Remaining: screenshots, Docker rebuild, WALKTHROUGH update.
+- DONE: Docker rebuilt and verified end to end; demo state reset to baseline. 34 tests pass.

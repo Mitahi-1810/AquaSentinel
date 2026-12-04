@@ -124,3 +124,5 @@ Audit export: `GET /api/audit/export` (CSV).
   utility history.
 - Gazetteer-based location is only as good as the alias list; unknown landmarks are flagged for review, not guessed.
 - Geometry exists for only 2 of 8 DMAs; the map uses centroids elsewhere.
+
+DMA detail responses reuse their encoded JSON while the pipeline returns the same computed ranking object. A new computation replaces the cache, including forced runs and fault changes. Only known DMAs get entries. Each worker holds at most one body per DMA in the retained generation. A process-local lock covers lookups and fills.

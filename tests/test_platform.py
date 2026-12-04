@@ -212,3 +212,33 @@ def test_model_reliability_bin_boundaries():
     assert [b["lower"] for b in bins] == [0, 0.2, 0.8]
     assert [b["count"] for b in bins] == [1, 1, 1]
     assert [b["observed_fraction"] for b in bins] == [0, 1, 1]
+
+
+def test_dma_cache_tracks_case_fault_and_recompute(client):
+    path = "/api/dma/DMA-GUL-014"
+    first = client.get(path)
+    assert first.headers.get("x-cache") == "miss"
+    assert client.get(path).content == first.content
+    assert client.get(path).headers["x-cache"] == "hit"
+    case = first.json()["cases"][0]
+    changed = client.post(f"/api/cases/{case['case_id']}/transition",
+                          json={"to_status": "assigned", "assigned_to": "CREW-N1"}, headers=H)
+    assert changed.status_code == 200
+    updated = client.get(path)
+    assert updated.headers["x-cache"] == "miss"
+    assert updated.json()["cases"][0]["assigned_to"] == "CREW-N1"
+    client.post("/api/admin/faults", json={"model_down": True})
+    assert client.get(path).json()["item"]["review_required"]
+    client.get("/api/queue?fresh=true")
+    assert client.get(path).headers["x-cache"] == "miss"
+    assert client.get("/api/dma/unknown").status_code == 404
+
+
+def test_parallel_dma_reads_keep_distinct_evidence(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    dmas = [item["dma_id"] for item in client.get("/api/queue").json()["items"]]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        responses = list(pool.map(lambda dma: client.get(f"/api/dma/{dma}").json(), dmas * 2))
+    assert [r["item"]["dma_id"] for r in responses] == dmas * 2
+    assert [r["dma"]["dma_id"] for r in responses] == dmas * 2

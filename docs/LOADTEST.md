@@ -55,3 +55,7 @@ What changed:
 | GET /api/dma/{id} (evidence drill-down) | 50 | 2634 | 258.9 | 130.6 | 564.1 | 946.4 | 0 (0.0%) |
 
 0 errors. Lower than the native run because of Docker Desktop's VM network hop; same shape. Grafana screenshot taken during this run: `docs/figures/grafana_dashboard.png`.
+
+## Evidence drill-down cache
+
+The earlier uncached drill-down limit above describes the baseline. The improvement pass caches each requested DMA within one computed ranking. The matched before and after runs are in handoff/evidence. The report compares every path and concurrency level. The benchmark repeatedly requests one DMA. It does not measure cold reads across many different DMAs.

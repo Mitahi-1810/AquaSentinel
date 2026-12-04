@@ -185,9 +185,28 @@ def _queue_payload(fresh, limit):
     return out
 
 
+_detail_lock = threading.Lock()
+_detail_generation = None
+_detail_bodies = {}
+
+
 @app.get("/api/dma/{dma_id}")
 def dma_detail(dma_id: str):
+    global _detail_generation
     res = pipeline.compute()
+    with _detail_lock:
+        if _detail_generation is not res:
+            _detail_generation = res
+            _detail_bodies.clear()
+        body = _detail_bodies.get(dma_id)
+        hit = body is not None
+        if not hit:
+            body = JSONResponse(_dma_payload(res, dma_id)).body
+            _detail_bodies[dma_id] = body
+    return Response(body, media_type="application/json", headers={"X-Cache": "hit" if hit else "miss"})
+
+
+def _dma_payload(res, dma_id):
     it = next((x for x in res["items"] if x["dma_id"] == dma_id), None)
     if it is None:
         raise HTTPException(404, f"unknown DMA {dma_id}")

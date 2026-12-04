@@ -1,0 +1,7 @@
+Scenario A: Billing-cycle consumption spike
+Expected: JTR-002 classified as billing artifact, not a leak: desk review, low confidence of loss
+as_of: 2025-12-02T00:00:00Z
+  DMA-GUL-014: rank 1 → 1  score 79.5 → 76.9  conf high → high  ['physical_loss']  action=acoustic_verify
+  DMA-MDP-007: rank 2 → 2  score 68.5 → 68.2  conf medium → medium  ['physical_loss', 'demand_surge']  action=acoustic_verify
+  DMA-DHN-003: rank 4 → 3  score 13.5 → 13.2  conf medium → medium  ['no_significant_pattern']  action=monitor
+  DMA-JTR-002: rank 3 → 4  score 25.4 → 12.4  conf medium → medium  ['billing_artifact']  action=billing_review

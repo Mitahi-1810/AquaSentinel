@@ -59,3 +59,5 @@ What changed:
 ## Evidence drill-down cache
 
 The earlier uncached drill-down limit above describes the baseline. The improvement pass caches each requested DMA within one computed ranking. The matched before and after runs are in handoff/evidence. The report compares every path and concurrency level. The benchmark repeatedly requests one DMA. It does not measure cold reads across many different DMAs.
+
+On the release run, evidence p95 at 50 concurrent readers fell from 475.5 to 115.3 ms. Queue p95 at the same load rose from 110.3 to 128.6 ms. Every path recorded zero errors. These measurements share a laptop with the client, IDE and Docker Desktop. See the full comparison in handoff/HANDOFF_REPORT.md.

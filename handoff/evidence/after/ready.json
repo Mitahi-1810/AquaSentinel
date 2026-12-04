@@ -1,0 +1,1 @@
+{"status":"ready","checks":{"database":"ok","role:temporal":"ok","role:hydraulic":"ok","role:reports":"ok","role:impact":"ok","role:loss_model":"ok","ingest":"degraded","degraded_dmas":["DMA-GUL-014","DMA-MDP-007"],"as_of":"2025-12-01T18:00:00Z"},"faults":{"model_down":false,"db_down":false,"roles_down":[]}}

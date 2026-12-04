@@ -1,0 +1,7 @@
+Scenario B: Report flood, stable DMA metrics
+Expected: DHN-003 report-driven suspicion, dedup collapses 10 → few unique, verification-first, review_required
+as_of: 2025-12-01T18:00:00Z
+  DMA-GUL-014: rank 1 → 1  score 79.5 → 78.8  conf high → high  ['physical_loss']  action=acoustic_verify
+  DMA-MDP-007: rank 2 → 2  score 68.5 → 68.4  conf medium → medium  ['physical_loss', 'demand_surge']  action=acoustic_verify
+  DMA-DHN-003: rank 4 → 3  score 13.5 → 28.6  conf medium → medium  ['report_driven_unverified']  action=field_verify
+  DMA-JTR-002: rank 3 → 4  score 25.4 → 25.4  conf medium → medium  ['no_significant_pattern']  action=monitor

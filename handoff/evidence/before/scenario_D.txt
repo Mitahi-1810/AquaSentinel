@@ -1,0 +1,11 @@
+Scenario D: Heat demand + real leak
+Expected: MDP-007 multi-cause narrative: demand surge AND leak
+as_of: 2025-12-03T00:00:00Z
+  DMA-GUL-014: rank 1 → 1  score 79.5 → 73.3  conf high → low  ['physical_loss']  action=acoustic_verify
+  DMA-MDP-007: rank 2 → 2  score 68.5 → 66.8  conf medium → medium  ['physical_loss', 'demand_surge']  action=acoustic_verify
+  DMA-JTR-002: rank 3 → 3  score 25.4 → 24.0  conf medium → low  ['no_significant_pattern']  action=monitor
+  DMA-DHN-003: rank 4 → 4  score 13.5 → 11.2  conf medium → low  ['no_significant_pattern']  action=monitor
+  DMA-MDP-019: rank 5 → 5  score 5.4 → 5.4  conf medium → low  ['no_significant_pattern']  action=monitor
+  DMA-UTT-011: rank 6 → 6  score 4.1 → 4.1  conf medium → low  ['no_significant_pattern']  action=monitor
+  DMA-BRD-005: rank 7 → 7  score 4.0 → 4.0  conf medium → low  ['no_significant_pattern']  action=monitor
+  DMA-MOT-012: rank 8 → 8  score 2.6 → 2.6  conf medium → low  ['no_significant_pattern']  action=monitor

@@ -1,0 +1,83 @@
+ Image aquasentinel:1.0.0 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 531B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 849B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 ...
+
+#4 [auth] library/python:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 1.9s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 109B done
+#5 DONE 0.0s
+
+#6 [1/9] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 64.30kB done
+#7 DONE 0.0s
+
+#8 [3/9] WORKDIR /app
+#8 CACHED
+
+#9 [2/9] RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl && rm -rf /var/lib/apt/lists/*
+#9 CACHED
+
+#10 [4/9] COPY requirements.txt .
+#10 CACHED
+
+#11 [5/9] RUN pip install --no-cache-dir -r requirements.txt
+#11 CACHED
+
+#12 [6/9] COPY app ./app
+#12 DONE 0.0s
+
+#13 [7/9] COPY Data_Pack ./Data_Pack
+#13 DONE 0.0s
+
+#14 [8/9] RUN test -f app/models/loss_model.txt || python -m app.train
+#14 DONE 0.1s
+
+#15 [9/9] RUN useradd -m aqua && mkdir -p /app/var && chown -R aqua /app/var
+#15 DONE 0.1s
+
+#16 exporting to image
+#16 exporting layers 0.0s done
+#16 exporting manifest sha256:c889d5fadbd34e1898d63a3e8ea4aa87bbc69b1ef31ad2d37319319ff42502d1 done
+#16 exporting config sha256:741da325d017c3892a2a1884c036466c5d6ae74f8bb6542923671441a1ad3704 done
+#16 exporting attestation manifest sha256:c98cf3b02573ece4b5053d149047e276b6f8ecaa175a0d9495bc6c45ffd1f142 done
+#16 exporting manifest list sha256:1cf081acbd699a705e3bd6a08f2ef8a3a3448670bdb33578f340a1d852f9c464 done
+#16 naming to docker.io/library/aquasentinel:1.0.0 done
+#16 unpacking to docker.io/library/aquasentinel:1.0.0 0.0s done
+#16 DONE 0.1s
+
+#17 resolving provenance for metadata file
+#17 DONE 0.0s
+ Image aquasentinel:1.0.0 Built 
+ Container nsuneurahackfinal-prometheus-1 Running 
+ Container nsuneurahackfinal-grafana-1 Running 
+ Container nsuneurahackfinal-app-1 Recreate 
+ Container nsuneurahackfinal-app-1 Recreated 
+ Container nsuneurahackfinal-app-1 Starting 
+ Container nsuneurahackfinal-app-1 Started 
+ Container nsuneurahackfinal-grafana-1 Waiting 
+ Container nsuneurahackfinal-app-1 Waiting 
+ Container nsuneurahackfinal-prometheus-1 Waiting 
+ Container nsuneurahackfinal-prometheus-1 Healthy 
+ Container nsuneurahackfinal-grafana-1 Healthy 
+ Container nsuneurahackfinal-app-1 Healthy 
+NAME                             IMAGE                     COMMAND                  SERVICE      CREATED          STATUS                   PORTS
+nsuneurahackfinal-app-1          aquasentinel:1.0.0        "uvicorn app.main:ap…"   app          6 seconds ago    Up 5 seconds (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+nsuneurahackfinal-grafana-1      grafana/grafana:11.3.0    "/run.sh"                grafana      36 minutes ago   Up 33 minutes            0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+nsuneurahackfinal-prometheus-1   prom/prometheus:v2.55.1   "/bin/prometheus --c…"   prometheus   36 minutes ago   Up 36 minutes            0.0.0.0:9090->9090/tcp, [::]:9090->9090/tcp

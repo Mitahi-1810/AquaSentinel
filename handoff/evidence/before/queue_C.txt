@@ -1,0 +1,9 @@
+as_of 2025-12-01T18:00:00Z  mode=degraded  policy=fusion-policy-1.4  model=lgbm-loss-202612040419
+#1  DMA-GUL-014  score  79.5  conf 0.37 (low   ) REVIEW physical_loss,stale_pressure_feed  → Restore/verify pressure feed + manual pressure reading; do not act on stale data alone
+#2  DMA-MDP-007  score  68.5  conf 0.26 (low   ) REVIEW physical_loss,demand_surge,stale_pressure_feed  → Restore/verify pressure feed + manual pressure reading; do not act on stale data alone
+#3  DMA-JTR-002  score  25.4  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#4  DMA-DHN-003  score  13.5  conf 0.73 (medium)        no_significant_pattern  → Monitor; no action needed now
+#5  DMA-MDP-019  score   5.4  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#6  DMA-UTT-011  score   4.1  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#7  DMA-BRD-005  score   4.0  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#8  DMA-MOT-012  score   2.6  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now

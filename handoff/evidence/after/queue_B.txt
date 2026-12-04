@@ -1,0 +1,9 @@
+as_of 2025-12-01T18:00:00Z  mode=normal  policy=fusion-policy-1.4  model=lgbm-loss-202612040419
+#1  DMA-GUL-014  score  78.8  conf 0.83 (high  )        physical_loss  → Acoustic crew: verify before excavation
+#2  DMA-MDP-007  score  68.4  conf 0.64 (medium)        physical_loss,demand_surge  → Acoustic crew: verify before excavation
+#3  DMA-DHN-003  score  28.6  conf 0.55 (medium) REVIEW report_driven_unverified  → Verification-first: call back reporters + field pressure check at landmark (no excavation)
+#4  DMA-JTR-002  score  25.4  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#5  DMA-MDP-019  score   5.4  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#6  DMA-UTT-011  score   4.1  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#7  DMA-BRD-005  score   4.0  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now
+#8  DMA-MOT-012  score   2.6  conf 0.63 (medium)        no_significant_pattern  → Monitor; no action needed now

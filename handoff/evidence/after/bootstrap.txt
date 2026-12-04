@@ -1,0 +1,60 @@
+{"ts": "2026-12-04T05:26:11Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 2, "errors": ["metered_consumption_kl: -50.0 is less than the minimum of 0"]}
+{"ts": "2026-12-04T05:26:11Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 3, "errors": ["ts: invalid timestamp ('not-a-timestamp')"]}
+{"ts": "2026-12-04T05:26:11Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 4, "errors": ["dma_id: unknown DMA 'DMA-XXX-999' (not in dma_master)"]}
+{"ts": "2026-12-04T05:26:11Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 5, "errors": ["data_quality_flags/0: 'unknown_flag' is not one of ['ok', 'estimated', 'stale', 'interpolated', 'billing_batch']"]}
+{"ts": "2026-12-04T05:26:11Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 6, "errors": ["metered_consumption_kl: not a number ('abc')", "metered_consumption_kl: 'abc' is not of type 'number'"]}
+{"ts": "2026-12-04T05:26:11Z", "level": "WARNING", "logger": "aqua.ingest", "msg": "row rejected", "entity": "dma_metrics", "source": "samples/invalid_ingest.csv", "row": 7, "errors": ["dma_id: required value missing", "(root): 'dma_id' is a required property"]}
+{
+  "baseline": [
+    {
+      "entity": "dma_master",
+      "source": "starter:dma_master.csv",
+      "accepted": 8,
+      "rejected": 0
+    },
+    {
+      "entity": "landmark_gazetteer",
+      "source": "starter:landmark_gazetteer.csv",
+      "accepted": 8,
+      "rejected": 0
+    },
+    {
+      "entity": "critical_sites",
+      "source": "starter:critical_sites.csv",
+      "accepted": 5,
+      "rejected": 0
+    },
+    {
+      "entity": "crews",
+      "source": "starter:crews.csv",
+      "accepted": 5,
+      "rejected": 0
+    },
+    {
+      "entity": "dma_metrics",
+      "source": "starter:dma_metrics.csv",
+      "accepted": 17,
+      "rejected": 0
+    },
+    {
+      "entity": "citizen_reports",
+      "source": "starter:citizen_reports.csv",
+      "accepted": 5,
+      "rejected": 0
+    },
+    {
+      "entity": "work_orders",
+      "source": "starter:work_orders.csv",
+      "accepted": 4,
+      "rejected": 0
+    },
+    {
+      "entity": "pressure_events",
+      "source": "starter:pressure_events.csv",
+      "accepted": 3,
+      "rejected": 0
+    }
+  ],
+  "generated_history_rows": 280,
+  "invalid_rejected": 6
+}

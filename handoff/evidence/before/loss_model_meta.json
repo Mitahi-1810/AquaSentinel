@@ -1,0 +1,110 @@
+{
+  "model_version": "lgbm-loss-202612040419",
+  "features": [
+    "nf_z",
+    "nf_uplift_pct",
+    "loss_z",
+    "cons_z",
+    "inflow_z",
+    "billing_artifact",
+    "demand_surge",
+    "cusum_stat",
+    "trend_pct",
+    "pressure_signal",
+    "unexplained_by_demand",
+    "wo_leak_support",
+    "wo_age_factor",
+    "effective_reports",
+    "n_unique_reports",
+    "social_share",
+    "amplified"
+  ],
+  "params": {
+    "objective": "binary",
+    "learning_rate": 0.05,
+    "num_leaves": 15,
+    "min_data_in_leaf": 30,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "verbose": -1,
+    "seed": 7
+  },
+  "metrics": {
+    "cv_auc": 0.9866,
+    "cv_pr_auc": 0.984,
+    "cv_brier": 0.035,
+    "baseline_nf_z_only_auc": 0.8792,
+    "n_episodes": 4000,
+    "positive_rate": 0.379,
+    "per_kind": {
+      "normal": {
+        "n": 1081,
+        "mean_p_loss": 0.058,
+        "accuracy@0.5": 0.965
+      },
+      "leak": {
+        "n": 697,
+        "mean_p_loss": 0.994,
+        "accuracy@0.5": 0.997
+      },
+      "billing": {
+        "n": 415,
+        "mean_p_loss": 0.001,
+        "accuracy@0.5": 1.0
+      },
+      "heat": {
+        "n": 421,
+        "mean_p_loss": 0.028,
+        "accuracy@0.5": 0.983
+      },
+      "heat_leak": {
+        "n": 239,
+        "mean_p_loss": 0.979,
+        "accuracy@0.5": 0.975
+      },
+      "flood": {
+        "n": 379,
+        "mean_p_loss": 0.037,
+        "accuracy@0.5": 0.982
+      },
+      "stale_leak": {
+        "n": 208,
+        "mean_p_loss": 0.648,
+        "accuracy@0.5": 0.63
+      },
+      "stale_normal": {
+        "n": 188,
+        "mean_p_loss": 0.054,
+        "accuracy@0.5": 0.979
+      },
+      "small_leak": {
+        "n": 372,
+        "mean_p_loss": 0.871,
+        "accuracy@0.5": 0.895
+      }
+    }
+  },
+  "feature_importance_gain": {
+    "loss_z": 30980.4,
+    "nf_z": 1821.5,
+    "unexplained_by_demand": 1584.1,
+    "cons_z": 1125.3,
+    "effective_reports": 1073.8,
+    "nf_uplift_pct": 1020.1,
+    "social_share": 997.8,
+    "cusum_stat": 950.3,
+    "trend_pct": 928.2,
+    "billing_artifact": 844.1,
+    "inflow_z": 740.4,
+    "amplified": 358.4,
+    "pressure_signal": 349.9,
+    "wo_age_factor": 321.1,
+    "wo_leak_support": 299.6,
+    "demand_surge": 241.3,
+    "n_unique_reports": 201.8
+  },
+  "trained_at": "2026-12-04T04:19:06Z",
+  "train_seconds": 5.1
+}

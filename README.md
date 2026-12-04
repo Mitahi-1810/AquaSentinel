@@ -58,11 +58,14 @@ curl localhost:8000/metrics | grep aqua_
 ## Tests and load test
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q tests                          # 14 end-to-end tests (ingest, scenarios A–E, review gate, resilience)
+python -m pytest -q tests                          # includes scenarios A to E, review gates, cache consistency and resilience
 python loadtest/loadtest.py --base http://localhost:8000
 ```
 
 ## Documentation
+
+The [improvement audit](handoff/HANDOFF_REPORT.md) compares the frozen baseline and release, including regressions and commands for an independent rerun.
+
 | Doc | Contents |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture diagram, data flow, the 4 roles, fusion policy, API, observability |

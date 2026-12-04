@@ -1,0 +1,7 @@
+Scenario E: Work order closed, metrics normalize
+Expected: WO-8831 closed with owner preserved and audit; GUL-014 normalizes; rank refreshes
+as_of: 2025-12-02T00:00:00Z
+  DMA-MDP-007: rank 2 → 1  score 68.5 → 68.2  conf medium → medium  ['physical_loss', 'demand_surge']  action=acoustic_verify
+  DMA-GUL-014: rank 1 → 2  score 79.5 → 29.1  conf high → medium  ['no_significant_pattern']  action=monitor
+  DMA-JTR-002: rank 3 → 3  score 25.4 → 24.2  conf medium → medium  ['no_significant_pattern']  action=monitor
+  DMA-DHN-003: rank 4 → 4  score 13.5 → 13.2  conf medium → medium  ['no_significant_pattern']  action=monitor

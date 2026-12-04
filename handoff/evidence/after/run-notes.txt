@@ -1,0 +1,5 @@
+Same macOS host, Python interpreter, separate baseline database, single uvicorn worker and port 18000 as before. The CLI capture and tests overlapped the benchmark. Desktop and IDE activity were uncontrolled. loadtest-interim.txt is the first post-cache run. loadtest.txt is the final release run after the UI change. Selection regression tests use isolated Chrome profiles.
+
+One release CLI capture hit an unexpected EOF at the final machine-info step because its shell script was edited during the run. The complete CLI capture was repeated from the start with the finalized helper. An early browser harness also read an asynchronous DevTools event as a command response. The final harness waits for page load and the matching response ID. The recorded baseline failure is the actual mismatched heading.
+
+Compose reused the existing named volume. It retained the scenario C telemetry state. Deployment checks are readiness, target up and dashboard content. Native load and browser tests used fresh baseline databases.

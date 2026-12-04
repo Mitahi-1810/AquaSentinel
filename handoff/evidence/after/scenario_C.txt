@@ -1,0 +1,5 @@
+Scenario C: Stale / delayed pressure ingest
+Expected: GUL-014 stale and MDP-007 offline go to degraded mode, rank frozen, confidence capped; DHN-003 stays live
+as_of: 2025-12-01T18:00:00Z
+  DMA-GUL-014: rank 1 → 1  score 79.5 → 79.5  conf high → low  ['physical_loss', 'stale_pressure_feed']  action=sensor_check
+  DMA-MDP-007: rank 2 → 2  score 68.5 → 68.5  conf medium → low  ['physical_loss', 'demand_surge', 'stale_pressure_feed']  action=sensor_check

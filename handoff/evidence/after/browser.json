@@ -1,0 +1,22 @@
+{
+  "queue": [
+    "DMA-GUL-014",
+    "DMA-MDP-007",
+    "DMA-JTR-002",
+    "DMA-DHN-003",
+    "DMA-MDP-019",
+    "DMA-UTT-011",
+    "DMA-BRD-005",
+    "DMA-MOT-012"
+  ],
+  "detail": [
+    "DMA-GUL-014: Mohammadpur Beribadh"
+  ],
+  "visible_factor_labels": [
+    "Loss likelihood",
+    "Impact",
+    "Citizen signal",
+    "Hydraulic stress",
+    "SLA / WO urgency"
+  ]
+}

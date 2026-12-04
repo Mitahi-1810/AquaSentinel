@@ -736,17 +736,31 @@ function scheduleRefresh() {
     if (S.tab === "command" && S.sel) loadDetail(S.sel); else if (S.tab !== "command") refreshTab();
   }, 250);
 }
-function connectStream() {
-  const es = new EventSource("/api/stream");
-  es.addEventListener("hello", (m) => { setLive(JSON.parse(m.data).running); $("#dock").classList.remove("offline"); });
-  es.onmessage = (m) => {
-    const e = JSON.parse(m.data);
-    if (e.kind === "live") setLive(e.running);
+S.lastEv = 0;
+function handleEvent(e) {
+  if (e.id <= S.lastEv) return; S.lastEv = e.id;
+  if (e.kind === "live") setLive(e.running);
     if (e.kind === "reset") { $("#feed").innerHTML = ""; S.sel = null; S.dismissed.clear(); sessionStorage.removeItem("dismissed"); S.prevScore = null; }
     if (!e.quiet) addFeed(e);
     scheduleRefresh();
-  };
-  es.onerror = () => { $("#dock").classList.add("offline"); $("#dockMeta").textContent = "reconnecting…"; };
+}
+// Server-sent events first. Some proxies and tunnels hold the stream back; if no hello arrives in 4 s,
+// fall back to asking for new events every 2 s. The screen behaves the same either way.
+function connectStream() {
+  let hello = false;
+  const es = new EventSource("/api/stream");
+  es.addEventListener("hello", (m) => { hello = true; setLive(JSON.parse(m.data).running); $("#dock").classList.remove("offline"); });
+  es.onmessage = (m) => handleEvent(JSON.parse(m.data));
+  es.onerror = () => { if (hello) { $("#dock").classList.add("offline"); $("#dockMeta").textContent = "reconnecting…"; } };
+  setTimeout(() => { if (!hello) { es.close(); pollEvents(); } }, 4000);
+}
+async function pollEvents() {
+  try {
+    const d = await api("/api/live");
+    setLive(d.running); $("#dock").classList.remove("offline");
+    d.recent.filter((e) => e.id > S.lastEv).forEach(handleEvent);
+  } catch { $("#dockMeta").textContent = "reconnecting…"; }
+  setTimeout(pollEvents, 2000);
 }
 $("#liveBtn").onclick = async () => {
   try { await api(S.live ? "/api/live/stop" : "/api/live/start", { method: "POST" }); }

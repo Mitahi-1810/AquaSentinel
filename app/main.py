@@ -556,6 +556,7 @@ async def stream(request: Request, after: int = -1, max_events: int = 0,
             for ev in recent:
                 yield f"id: {ev['id']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
             cursor = recent[-1]["id"] if recent else live.head()
+        yield ":" + " " * 2048 + "\n\n"  # padding: makes proxies and tunnels flush the stream straight away
         yield f"retry: 2000\nevent: hello\ndata: {json.dumps(live.status())}\n\n"
         idle = 0.0
         while True:
@@ -576,8 +577,9 @@ async def stream(request: Request, after: int = -1, max_events: int = 0,
                     if await request.is_disconnected():
                         return
             await asyncio.sleep(0.4)
-    return StreamingResponse(gen(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    # Bare "text/event-stream" (no charset): some tunnels only stream responses with exactly this type.
+    return StreamingResponse(gen(), headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform",
+                                             "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/live")

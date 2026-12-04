@@ -174,3 +174,31 @@ def test_readiness_tracks_ranking_failure_and_recovery(client, monkeypatch):
     degraded = client.get("/ready")
     assert degraded.status_code == 200
     assert degraded.json()["status"] == "degraded"
+
+
+def test_snapshot_reader_keeps_complete_previous_ranking(client):
+    import json
+    from app import pipeline
+
+    with pipeline.SNAPSHOT_FILE.open() as reader:
+        original = json.load(reader)
+        reader.seek(0)
+        client.post("/api/scenarios/C/replay").raise_for_status()
+        assert json.load(reader) == original
+    assert pipeline.cached_snapshot()["mode"] == "degraded"
+
+
+def test_snapshot_publish_failure_preserves_queue(client, monkeypatch):
+    from pathlib import Path
+    from app import pipeline
+
+    previous = pipeline.cached_snapshot()
+
+    def disk_error(source, target):
+        raise OSError("cannot publish snapshot")
+
+    monkeypatch.setattr(Path, "replace", disk_error)
+    result = client.post("/api/scenarios/C/replay")
+    assert result.status_code == 200
+    assert pipeline.cached_snapshot() == previous
+    assert not list(pipeline.SNAPSHOT_FILE.parent.glob(".ranking-*.tmp"))

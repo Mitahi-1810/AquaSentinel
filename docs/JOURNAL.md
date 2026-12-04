@@ -73,3 +73,4 @@ All 16 slides are published to the deck artifact (https://claude.ai/artifact/SpS
 ## Improvement pass, 2026-12-04 (Dhaka)
 
 - [11:18] Fixed readiness after a ranking exception. The same injected failure returned HTTP 200 at the baseline. A role-level fallback can still serve operators.
+- [11:19] Changed fallback publication to preserve a complete previous ranking for readers during replacement. Tested a reader held across scenario C and a failed rename.

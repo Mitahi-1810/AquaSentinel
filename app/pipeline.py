@@ -2,8 +2,11 @@
 Results are cached per (data_version, fault state). The last good result is also persisted to disk so the API can
 serve a read-only cached snapshot if the database becomes unavailable."""
 import json
+import os
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 from . import db, explain, fusion, optimizer
 from .config import APP_VERSION, POLICY_VERSION, VAR_DIR
@@ -112,9 +115,9 @@ def compute(force=False):
                   top=[(it["dma_id"], it["priority_score"], it["confidence_band"]) for it in items[:3]],
                   review_required=sum(1 for it in items if it["review_required"]), roles=role_status)
         try:
-            SNAPSHOT_FILE.write_text(json.dumps(public(result), ensure_ascii=False, default=str))
-        except Exception:
-            pass
+            _publish_snapshot(result)
+        except OSError as exc:
+            log_warn("pipeline", "could not publish fallback snapshot", error=str(exc))
         _cache.update(key=key, result=result)
         return result
 
@@ -123,6 +126,18 @@ def public(result, include_roles=False):
     out = {k: v for k, v in result.items() if k not in ("items", "reports_annotated")}
     out["items"] = [{k: v for k, v in it.items() if include_roles or k != "_roles"} for it in result["items"]]
     return out
+
+
+def _publish_snapshot(result):
+    payload = json.dumps(public(result), ensure_ascii=False, default=str)
+    fd, filename = tempfile.mkstemp(dir=SNAPSHOT_FILE.parent, prefix=".ranking-", suffix=".tmp")
+    path = Path(filename)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as staged:
+            staged.write(payload)
+        path.replace(SNAPSHOT_FILE)
+    finally:
+        path.unlink(missing_ok=True)
 
 
 def cached_snapshot():

@@ -14,3 +14,5 @@ All faults can be injected live from System & Resilience in the UI (or `POST /ap
 | Process crash | Docker `restart: unless-stopped` + healthcheck; k8s liveness/readiness probes; state persists in a volume | `docker kill` the app | compose restarts it |
 
 If ranking raises an exception, readiness returns HTTP 503 with the pipeline error. Liveness remains available. A working fallback ranker still returns HTTP 200 with degraded status. The readiness regression test exercises failure, recovery and fallback.
+
+The fallback queue is written to a temporary file beside the previous snapshot. A rename publishes the complete file. Readers already using the previous snapshot can finish reading it. A failed write or rename leaves that snapshot available and emits a pipeline warning. A crash before rename can leave a temporary file on disk.

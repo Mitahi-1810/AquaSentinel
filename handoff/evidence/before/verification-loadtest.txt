@@ -1,0 +1,19 @@
+GET /api/queue (prioritization, cached ranking)         c=10  n=25342  rps=1689.0  p50=3.3ms p95=16.8ms p99=44.1ms errors=0 (0.0%)
+GET /api/queue (prioritization, cached ranking)         c=25  n=17148  rps=1142.4  p50=14.1ms p95=64.5ms p99=105.5ms errors=0 (0.0%)
+GET /api/queue (prioritization, cached ranking)         c=50  n=19051  rps=1267.6  p50=28.8ms p95=108.7ms p99=167.4ms errors=0 (0.0%)
+GET /api/queue?fresh=1 (full roles+fusion recompute)    c=5   n=819    rps=54.3    p50=91.3ms p95=98.7ms p99=108.7ms errors=0 (0.0%)
+GET /api/queue?fresh=1 (full roles+fusion recompute)    c=10  n=818    rps=53.9    p50=184.1ms p95=193.5ms p99=204.5ms errors=0 (0.0%)
+GET /api/dma/{id} (evidence drill-down)                 c=10  n=13040  rps=868.9   p50=11.4ms p95=15.6ms p99=18.0ms errors=0 (0.0%)
+GET /api/dma/{id} (evidence drill-down)                 c=25  n=9867   rps=656.6   p50=30.6ms p95=105.0ms p99=173.9ms errors=0 (0.0%)
+GET /api/dma/{id} (evidence drill-down)                 c=50  n=5677   rps=375.2   p50=72.1ms p95=429.8ms p99=679.2ms errors=0 (0.0%)
+
+| Path | Concurrency | Requests | RPS | p50 ms | p95 ms | p99 ms | Errors |
+|---|---|---|---|---|---|---|---|
+| GET /api/queue (prioritization, cached ranking) | 10 | 25342 | 1689.0 | 3.3 | 16.8 | 44.1 | 0 (0.0%) |
+| GET /api/queue (prioritization, cached ranking) | 25 | 17148 | 1142.4 | 14.1 | 64.5 | 105.5 | 0 (0.0%) |
+| GET /api/queue (prioritization, cached ranking) | 50 | 19051 | 1267.6 | 28.8 | 108.7 | 167.4 | 0 (0.0%) |
+| GET /api/queue?fresh=1 (full roles+fusion recompute) | 5 | 819 | 54.3 | 91.3 | 98.7 | 108.7 | 0 (0.0%) |
+| GET /api/queue?fresh=1 (full roles+fusion recompute) | 10 | 818 | 53.9 | 184.1 | 193.5 | 204.5 | 0 (0.0%) |
+| GET /api/dma/{id} (evidence drill-down) | 10 | 13040 | 868.9 | 11.4 | 15.6 | 18.0 | 0 (0.0%) |
+| GET /api/dma/{id} (evidence drill-down) | 25 | 9867 | 656.6 | 30.6 | 105.0 | 173.9 | 0 (0.0%) |
+| GET /api/dma/{id} (evidence drill-down) | 50 | 5677 | 375.2 | 72.1 | 429.8 | 679.2 | 0 (0.0%) |

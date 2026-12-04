@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaSentinel: NRW & Leak Command</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◈</span> AquaSentinel <small>NRW &amp; Leak Prioritization Command</small></div>
+  <div class="clock" id="clock">-</div>
+  <div id="modeBadge" class="badge">-</div>
+  <div class="roles" id="roleHealth"></div>
+  <div class="actor">
+    <label>Acting as</label>
+    <select id="actorSel">
+      <option value="coordinator|Coordinator-1">Control-room coordinator</option>
+      <option value="crew_lead|CrewLead-N1">Crew / leak detection lead</option>
+      <option value="nrw_analyst|Analyst-1">NRW analyst</option>
+    </select>
+  </div>
+</header>
+<div id="banner" class="banner hidden"></div>
+<nav class="tabs" id="tabs">
+  <button data-tab="command" class="active">Command</button>
+  <button data-tab="cases">Cases &amp; Audit</button>
+  <button data-tab="reports">Citizen reports</button>
+  <button data-tab="dispatch">Crews &amp; Dispatch</button>
+  <button data-tab="ingest">Ingest &amp; Data</button>
+  <button data-tab="system">System &amp; Resilience</button>
+</nav>
+
+<main>
+  <section id="tab-command" class="tab active">
+    <div class="cmd-grid">
+      <aside class="panel queue">
+        <div class="panel-h">Ranked investigation queue <span id="queueMeta" class="muted"></span></div>
+        <div id="queueList"></div>
+      </aside>
+      <section class="panel detail" id="detail"><div class="empty">Select a queue item</div></section>
+      <aside class="side">
+        <div class="panel"><div class="panel-h">Ward map <span class="muted">(synthetic geometry)</span></div><div id="map"></div>
+          <div class="legend"><span class="dot hi"></span>high conf <span class="dot me"></span>medium <span class="dot lo"></span>low <span class="sq"></span>critical site <span class="dot rp"></span>report</div></div>
+        <div class="panel"><div class="panel-h">Crew-constrained dispatch proposal</div><div id="dispatchMini"></div></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-cases" class="tab">
+    <div class="two-col">
+      <div class="panel"><div class="panel-h">Cases <a class="btn sm" href="/api/audit/export">Export audit CSV</a></div><div id="casesTable"></div></div>
+      <div class="panel"><div class="panel-h">Audit trail <span class="muted" id="auditFor">(all)</span></div><div id="auditList"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-reports" class="tab">
+    <div class="panel"><div class="panel-h">Citizen reports: NLP view (language re-detection, symptoms, DMA resolution, dedup)</div><div id="reportsTable"></div></div>
+    <div class="panel"><div class="panel-h">Needs human review (ambiguous / unresolved location)</div><div id="reportsReview"></div></div>
+  </section>
+
+  <section id="tab-dispatch" class="tab">
+    <div class="panel"><div class="panel-h">Crews on record</div><div id="crewsTable"></div></div>
+    <div class="panel"><div class="panel-h">Optimizer proposal (scipy MILP): <b>requires coordinator approval</b>, never auto-dispatched</div><div id="dispatchFull"></div></div>
+  </section>
+
+  <section id="tab-ingest" class="tab">
+    <div class="two-col">
+      <div class="panel"><div class="panel-h">Upload data (schema-validated)</div>
+        <form id="uploadForm" class="form">
+          <select name="entity"><option>dma_metrics</option><option>citizen_reports</option><option>work_orders</option><option>pressure_events</option><option>crews</option><option>critical_sites</option><option>landmark_gazetteer</option></select>
+          <input type="file" name="file" accept=".csv">
+          <button class="btn">Ingest</button>
+        </form>
+        <div class="muted small">Also: CLI <code>python -m app.cli ingest file.csv</code> or drop files into <code>var/inbox/</code> (file watcher).</div>
+        <pre id="uploadResult" class="mono small"></pre>
+        <div class="panel-h">Ingest runs</div><div id="runsTable"></div>
+      </div>
+      <div class="panel"><div class="panel-h">Rejected rows (validated &amp; logged)</div><div id="rejectsTable"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-system" class="tab">
+    <div class="three-col">
+      <div class="panel"><div class="panel-h">Scenario replay</div>
+        <div id="scenarioBtns"></div>
+        <div class="row"><button class="btn warn" id="resetBtn">Reset to baseline</button><button class="btn" id="holdoutBtn">Holdout self-test</button><button class="btn" id="invalidBtn">Run invalid-ingest test</button></div>
+        <pre id="scenarioResult" class="mono small"></pre>
+      </div>
+      <div class="panel"><div class="panel-h">Resilience: fault injection</div>
+        <label class="chk"><input type="checkbox" id="fModel"> Loss model service down → fallback ranker</label>
+        <label class="chk"><input type="checkbox" id="fDb"> Database down → cached read-only snapshot</label>
+        <div class="muted small">Take a role down (remaining roles are fused, gap surfaced):</div>
+        <label class="chk"><input type="checkbox" class="fRole" value="temporal"> Temporal</label>
+        <label class="chk"><input type="checkbox" class="fRole" value="hydraulic"> Hydraulic</label>
+        <label class="chk"><input type="checkbox" class="fRole" value="reports"> Reports NLP</label>
+        <label class="chk"><input type="checkbox" class="fRole" value="impact"> Impact ranker</label>
+        <div class="panel-h">Health</div><pre id="healthBox" class="mono small"></pre>
+        <div class="small"><a href="/metrics" target="_blank">/metrics (Prometheus)</a> · <a href="/ready" target="_blank">/ready</a> · <a href="/docs" target="_blank">API docs</a></div>
+      </div>
+      <div class="panel"><div class="panel-h">Loss model (LightGBM): validation</div><div id="modelBox"></div>
+        <div class="panel-h">Recent fusion / scenario events</div><div id="eventsBox" class="small"></div></div>
+    </div>
+  </section>
+</main>
+<div id="modal" class="modal hidden"><div class="modal-c" id="modalC"></div></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

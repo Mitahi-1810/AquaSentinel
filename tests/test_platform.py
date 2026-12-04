@@ -1,0 +1,155 @@
+"""End-to-end tests: ingest validation, scenarios A–E, fusion safety rules, case workflow, resilience.
+Run: python -m pytest -q tests"""
+import os
+import tempfile
+
+os.environ["VAR_DIR"] = tempfile.mkdtemp(prefix="aqua-test-")
+os.environ["DB_PATH"] = os.path.join(os.environ["VAR_DIR"], "test.db")
+os.environ["WATCH_INBOX"] = "0"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import scenarios  # noqa: E402
+from app.db import Faults  # noqa: E402
+from app.main import app  # noqa: E402
+
+H = {"X-Actor": "Tester", "X-Actor-Role": "coordinator"}
+
+
+@pytest.fixture()
+def client():
+    Faults.model_down, Faults.db_down, Faults.roles_down = False, False, set()
+    with TestClient(app) as c:
+        c.post("/api/reset")
+        yield c
+    Faults.model_down, Faults.db_down, Faults.roles_down = False, False, set()
+
+
+def item(c, dma):
+    return next(i for i in c.get("/api/queue").json()["items"] if i["dma_id"] == dma)
+
+
+def test_invalid_ingest_rejected_and_logged(client):
+    r = client.post("/api/selftest/invalid-ingest").json()
+    assert r["accepted"] == 0 and r["rejected"] == 6
+    errs = " ".join(e for x in r["rejections"] for e in x["errors"])
+    for needle in ["minimum of 0", "invalid timestamp", "unknown DMA", "unknown_flag", "not a number", "required"]:
+        assert needle in errs
+    assert len(client.get("/api/ingest/rejects").json()) >= 6
+
+
+def test_history_extended_and_labelled(client):
+    s = client.get("/api/system").json()
+    assert s["counts"]["generated_rows"] >= 8 * 28
+
+
+def test_baseline_ranking_top_is_gul_with_evidence(client):
+    q = client.get("/api/queue").json()
+    top = q["items"][0]
+    assert top["dma_id"] == "DMA-GUL-014" and "physical_loss" in top["hypotheses"]
+    assert top["action"] == "acoustic_verify"
+    assert "WO-8831" in top["explanation"]["text_en"] and top["explanation"]["text_bn"]
+    assert {f["factor"] for f in top["factors"]} == {"loss_likelihood", "impact", "citizen_signal", "hydraulic_stress", "urgency"}
+
+
+def test_scenario_a_billing_artifact_not_leak(client):
+    client.post("/api/scenarios/A/replay")
+    it = item(client, "DMA-JTR-002")
+    assert "billing_artifact" in it["hypotheses"] and "physical_loss" not in it["hypotheses"]
+    assert it["action"] == "billing_review" and it["crew_type"] is None and it["review_required"]
+
+
+def test_scenario_b_report_flood_verification_first(client):
+    client.post("/api/scenarios/B/replay")
+    it = item(client, "DMA-DHN-003")
+    assert "report_driven_unverified" in it["hypotheses"]
+    assert it["action"] == "field_verify" and it["review_required"]
+    assert it["confidence"] <= 0.55
+    reps = client.get(f"/api/dma/DMA-DHN-003").json()["roles"]["reports"]
+    assert reps["n_reports_24h"] == 10 and reps["n_unique"] <= 5 and reps["amplified"]
+
+
+def test_scenario_c_stale_degraded_and_frozen(client):
+    before = item(client, "DMA-GUL-014")
+    client.post("/api/scenarios/C/replay")
+    gul, mdp, dhn = item(client, "DMA-GUL-014"), item(client, "DMA-MDP-007"), item(client, "DMA-DHN-003")
+    assert gul["feed_status"] == "stale" and mdp["feed_status"] == "offline" and dhn["feed_status"] == "live"
+    assert gul["confidence"] <= 0.5 and mdp["confidence"] <= 0.35 and gul["review_required"]
+    assert gul["frozen"] and gul["priority_score"] == before["priority_score"]
+    assert gul["action"] == "sensor_check"
+    q = client.get("/api/queue").json()
+    assert q["global_ingest_status"] == "degraded" and set(q["degraded_dmas"]) >= {"DMA-GUL-014", "DMA-MDP-007"}
+
+
+def test_scenario_d_multi_cause(client):
+    client.post("/api/scenarios/D/replay")
+    it = item(client, "DMA-MDP-007")
+    assert {"physical_loss", "demand_surge"} <= set(it["hypotheses"])
+    assert "Narrative" in it["explanation"]["text_en"]
+
+
+def test_scenario_e_case_closed_and_rank_refresh(client):
+    before = item(client, "DMA-GUL-014")
+    client.post("/api/scenarios/E/replay")
+    after = item(client, "DMA-GUL-014")
+    assert after["priority_score"] < before["priority_score"] - 20
+    wo = next(w for w in client.get("/api/work-orders").json() if w["wo_id"] == "WO-8831")
+    assert wo["status"] == "closed" and wo["assignee_role"] == "crew_lead_night" and wo["resolution_code"] == "leak_repaired"
+    case = next(c for c in client.get("/api/cases").json() if c["wo_id"] == "WO-8831")
+    assert case["status"] == "closed"
+    audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
+    assert any(a["entity_type"] == "work_order" and a["to_status"] == "closed" for a in audit)
+
+
+def test_case_workflow_and_review_gate(client):
+    client.post("/api/scenarios/B/replay")
+    case = next(c for c in client.get("/api/cases").json() if c["dma_id"] == "DMA-DHN-003")
+    r = client.post(f"/api/cases/{case['case_id']}/transition", json={"to_status": "assigned", "assigned_to": "CREW-N1"}, headers=H)
+    assert r.status_code == 428  # review_required needs explicit human confirmation
+    r = client.post(f"/api/cases/{case['case_id']}/transition", json={"to_status": "assigned", "assigned_to": "CREW-N1", "confirm_review": True}, headers=H)
+    assert r.status_code == 200
+    r = client.post(f"/api/cases/{case['case_id']}/transition", json={"to_status": "closed"}, headers=H)
+    assert r.status_code == 409  # illegal jump
+    for st in ["acknowledged", "in_progress", "resolved", "closed"]:
+        assert client.post(f"/api/cases/{case['case_id']}/transition", json={"to_status": st}, headers=H).status_code == 200
+    audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
+    assert [a["to_status"] for a in audit if a["action"] == "transition"] == ["assigned", "acknowledged", "in_progress", "resolved", "closed"]
+
+
+def test_model_down_fallback_and_role_down(client):
+    client.post("/api/admin/faults", json={"model_down": True, "roles_down": ["reports"]})
+    q = client.get("/api/queue").json()
+    assert q["mode"] == "degraded"
+    top = q["items"][0]
+    assert top["ranker"].startswith("fallback") and top["review_required"] and "reports" in top["role_gaps"]
+    assert top["confidence"] <= 0.6
+
+
+def test_db_down_serves_cached_snapshot(client):
+    client.get("/api/queue")
+    client.post("/api/admin/faults", json={"db_down": True})
+    r = client.get("/api/queue")
+    assert r.status_code == 200 and r.json()["mode"] == "read_only_cached"
+    assert client.post("/api/cases", json={"dma_id": "DMA-GUL-014"}, headers=H).status_code == 503
+    client.post("/api/admin/faults", json={"db_down": False})
+
+
+def test_holdout_selftest(client):
+    r = client.post("/api/holdout-selftest").json()
+    assert r["accuracy"] == 1.0
+
+
+def test_language_redetection_and_ambiguity():
+    from app.roles.reports import Gazetteer, detect_language, norm
+    assert detect_language("Mirpur 10 e shower e pani kom")[0] == "mixed"
+    gaz = Gazetteer([{"landmark": "Mirpur-10", "aliases": "Mirpur 10|মিরপুর ১০", "dma_id": "DMA-MDP-007"},
+                     {"landmark": "Mirpur-12", "aliases": "Mirpur 12|মিরপুর ১২", "dma_id": "DMA-MDP-019"}], {})
+    m = gaz.match(norm("Mirpur e pani nai"))
+    assert m["ambiguous"] and m["dma_id"] is None
+
+
+def test_health_metrics(client):
+    assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/ready").status_code == 200
+    assert "aqua_http_requests_total" in client.get("/metrics").text

@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: aquasentinel, labels: {app: aquasentinel}}
+spec:
+  replicas: 1   # SQLite-backed demo: single writer by design (see docs/ARCHITECTURE.md, limitations)
+  selector: {matchLabels: {app: aquasentinel}}
+  template:
+    metadata:
+      labels: {app: aquasentinel}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics}
+    spec:
+      containers:
+        - name: app
+          image: aquasentinel:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8000}]
+          envFrom: [{secretRef: {name: aquasentinel-secrets, optional: true}}]
+          readinessProbe: {httpGet: {path: /ready, port: 8000}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, periodSeconds: 15}
+          resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: var, mountPath: /app/var}]
+      volumes: [{name: var, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: aquasentinel}
+spec:
+  selector: {app: aquasentinel}
+  ports: [{port: 8000, targetPort: 8000}]

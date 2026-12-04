@@ -1,0 +1,122 @@
+{
+  "meta": {
+    "base": "http://localhost:8077",
+    "duration_s": 15.0,
+    "run_at": "20261204T043737Z",
+    "client": "httpx async closed-loop workers"
+  },
+  "results": [
+    {
+      "path": "GET /api/queue (prioritization, cached ranking)",
+      "concurrency": 10,
+      "duration_s": 15.0,
+      "requests": 29083,
+      "rps": 1938.4,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 3.2,
+      "p95_ms": 3.8,
+      "p99_ms": 26.1,
+      "max_ms": 3231.4,
+      "mean_ms": 5.2
+    },
+    {
+      "path": "GET /api/queue (prioritization, cached ranking)",
+      "concurrency": 25,
+      "duration_s": 15.0,
+      "requests": 17439,
+      "rps": 1161.6,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 13.2,
+      "p95_ms": 65.5,
+      "p99_ms": 115.8,
+      "max_ms": 371.6,
+      "mean_ms": 21.5
+    },
+    {
+      "path": "GET /api/queue (prioritization, cached ranking)",
+      "concurrency": 50,
+      "duration_s": 15.0,
+      "requests": 15175,
+      "rps": 1009.8,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 34.8,
+      "p95_ms": 142.8,
+      "p99_ms": 226.7,
+      "max_ms": 561.0,
+      "mean_ms": 49.5
+    },
+    {
+      "path": "GET /api/queue?fresh=1 (full roles+fusion recompute)",
+      "concurrency": 5,
+      "duration_s": 15.1,
+      "requests": 849,
+      "rps": 56.3,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 88.4,
+      "p95_ms": 90.4,
+      "p99_ms": 103.9,
+      "max_ms": 111.5,
+      "mean_ms": 88.6
+    },
+    {
+      "path": "GET /api/queue?fresh=1 (full roles+fusion recompute)",
+      "concurrency": 10,
+      "duration_s": 15.2,
+      "requests": 852,
+      "rps": 56.2,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 176.9,
+      "p95_ms": 184.4,
+      "p99_ms": 196.1,
+      "max_ms": 199.9,
+      "mean_ms": 177.0
+    },
+    {
+      "path": "GET /api/dma/{id} (evidence drill-down)",
+      "concurrency": 10,
+      "duration_s": 15.0,
+      "requests": 12711,
+      "rps": 847.0,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 11.8,
+      "p95_ms": 15.7,
+      "p99_ms": 17.5,
+      "max_ms": 28.4,
+      "mean_ms": 11.8
+    },
+    {
+      "path": "GET /api/dma/{id} (evidence drill-down)",
+      "concurrency": 25,
+      "duration_s": 15.0,
+      "requests": 10675,
+      "rps": 710.5,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 32.2,
+      "p95_ms": 70.7,
+      "p99_ms": 143.5,
+      "max_ms": 459.2,
+      "mean_ms": 35.2
+    },
+    {
+      "path": "GET /api/dma/{id} (evidence drill-down)",
+      "concurrency": 50,
+      "duration_s": 15.1,
+      "requests": 4369,
+      "rps": 288.6,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 116.6,
+      "p95_ms": 488.5,
+      "p99_ms": 776.5,
+      "max_ms": 1333.4,
+      "mean_ms": 172.5
+    }
+  ]
+}

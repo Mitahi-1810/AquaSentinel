@@ -1,0 +1,433 @@
+"""AquaSentinel API: FastAPI service exposing ingest, ranking, cases, scenarios, health and metrics."""
+import csv
+import io
+import json
+import os
+import threading
+import time
+from pathlib import Path
+from typing import Literal, Optional
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from pydantic import BaseModel, Field
+
+from . import cases, db, ingest, pipeline, scenarios
+from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, POLICY_VERSION, WATCH_INBOX
+from .db import DBUnavailable, Faults
+from .logging_setup import log_event, log_warn, setup_logging
+from .metrics_prom import HTTP_LAT, HTTP_REQS, SNAPSHOT_SERVED
+from .roles import impact
+
+setup_logging()
+app = FastAPI(title="AquaSentinel: NRW & Leak Prioritization Command Platform", version=APP_VERSION)
+STATIC = Path(__file__).parent / "static"
+ROLES = {"coordinator", "crew_lead", "nrw_analyst", "system"}
+STARTED = time.time()
+
+
+# ---------------------------------------------------------------- middleware / errors
+@app.middleware("http")
+async def observe(request: Request, call_next):
+    t0 = time.perf_counter()
+    path = request.scope.get("route").path if request.scope.get("route") else request.url.path
+    try:
+        resp = await call_next(request)
+    except Exception:
+        HTTP_REQS.labels(request.method, request.url.path, "500").inc()
+        raise
+    route = request.scope.get("route")
+    path = route.path if route else ("/static" if request.url.path.startswith("/static") else "other")
+    HTTP_REQS.labels(request.method, path, str(resp.status_code)).inc()
+    HTTP_LAT.labels(request.method, path).observe(time.perf_counter() - t0)
+    resp.headers["X-Policy-Version"] = POLICY_VERSION
+    return resp
+
+
+@app.exception_handler(DBUnavailable)
+async def db_down_handler(request: Request, exc: DBUnavailable):
+    log_warn("api", "database unavailable", path=request.url.path, error=str(exc))
+    if request.method == "GET":
+        snap = pipeline.cached_snapshot()
+        if snap is not None and request.url.path in ("/api/queue", "/api/system"):
+            SNAPSHOT_SERVED.inc()
+            snap.update(mode="read_only_cached", cached=True, notice="Database unavailable: serving last cached ranking snapshot (read-only). Writes are disabled; retry later.")
+            return JSONResponse(snap, status_code=200, headers={"X-Degraded": "cached-snapshot"})
+    return JSONResponse({"error": "database unavailable", "detail": str(exc), "retry_after_s": 5, "read_only": True},
+                        status_code=503, headers={"Retry-After": "5"})
+
+
+@app.exception_handler(cases.CaseError)
+async def case_err(request: Request, exc: cases.CaseError):
+    return JSONResponse({"error": str(exc)}, status_code=exc.code)
+
+
+def actor(x_actor: Optional[str] = Header(None), x_actor_role: Optional[str] = Header(None)):
+    role = (x_actor_role or "coordinator").lower()
+    if role not in ROLES:
+        raise HTTPException(400, f"X-Actor-Role must be one of {sorted(ROLES)}")
+    name = (x_actor or f"{role}-1")[:60]
+    return {"name": name, "role": role}
+
+
+def admin(x_admin_token: Optional[str] = Header(None)):
+    if ADMIN_TOKEN and x_admin_token != ADMIN_TOKEN:
+        raise HTTPException(401, "admin token required (X-Admin-Token)")
+
+
+# ---------------------------------------------------------------- lifecycle
+def _watch_inbox():
+    """File watcher: drop a CSV/JSON into var/inbox/ and it is ingested; processed files move to inbox/processed or rejected."""
+    (INBOX_DIR / "processed").mkdir(exist_ok=True)
+    (INBOX_DIR / "rejected").mkdir(exist_ok=True)
+    while True:
+        try:
+            for p in sorted(INBOX_DIR.glob("*")):
+                if not p.is_file():
+                    continue
+                res = ingest_path(p, source=f"inbox:{p.name}")
+                dest = "processed" if res.get("accepted", 0) and not res.get("error") else "rejected"
+                p.rename(INBOX_DIR / dest / f"{int(time.time())}_{p.name}")
+                log_event("watcher", "inbox file ingested", file=p.name, result={k: v for k, v in res.items() if k != "rejections"})
+        except Exception as e:
+            log_warn("watcher", "inbox error", error=str(e))
+        time.sleep(3)
+
+
+@app.on_event("startup")
+def startup():
+    db.init_schema()
+    if not db.query("SELECT 1 FROM dma_master LIMIT 1") or os.environ.get("RESET_ON_START") == "1":
+        log_event("api", "empty database: bootstrapping baseline from Data_Pack", data_pack=str(DATA_PACK))
+        scenarios.bootstrap()
+    try:
+        impact.load_model()
+    except Exception as e:
+        log_warn("api", "loss model not loaded; fallback ranker will be used", error=str(e))
+    pipeline.compute()
+    if WATCH_INBOX:
+        threading.Thread(target=_watch_inbox, daemon=True).start()
+    log_event("api", "AquaSentinel started", version=APP_VERSION, policy=POLICY_VERSION)
+
+
+# ---------------------------------------------------------------- health / metrics
+@app.get("/health")
+def health():
+    return {"status": "ok", "uptime_s": round(time.time() - STARTED), "version": APP_VERSION}
+
+
+@app.get("/ready")
+def ready():
+    checks = {}
+    try:
+        db.query("SELECT 1")
+        checks["database"] = "ok"
+    except Exception as e:
+        checks["database"] = f"down: {e}"
+    try:
+        res = pipeline.compute()
+        checks.update({f"role:{k}": v for k, v in res["role_status"].items()})
+        checks["ingest"] = res["global_ingest_status"]
+        checks["degraded_dmas"] = res["degraded_dmas"]
+        checks["as_of"] = res["as_of"]
+    except Exception as e:
+        checks["pipeline"] = f"error: {e}"
+    ok = checks.get("database") == "ok"
+    status = "ready" if ok and all(v == "ok" for k, v in checks.items() if k.startswith("role:")) else ("degraded" if ok else "not_ready")
+    return JSONResponse({"status": status, "checks": checks, "faults": Faults.as_dict()}, status_code=200 if ok else 503)
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+# ---------------------------------------------------------------- queue / dma
+@app.get("/api/system")
+def system():
+    res = pipeline.compute()
+    meta = impact.model_meta()
+    return {k: res[k] for k in ("as_of", "computed_at", "data_version", "policy_version", "model_version", "app_version",
+                                "global_ingest_status", "faults", "role_status", "mode", "degraded_dmas", "pipeline_ms")} | {
+        "replayed": db.kv_get("replayed", []), "model_metrics": (meta or {}).get("metrics"),
+        "model_feature_importance": (meta or {}).get("feature_importance_gain"),
+        "counts": {"metrics_rows": db.query_one("SELECT COUNT(*) n FROM dma_metrics")["n"],
+                   "generated_rows": db.query_one("SELECT COUNT(*) n FROM dma_metrics WHERE source='generated'")["n"],
+                   "reports": db.query_one("SELECT COUNT(*) n FROM citizen_reports")["n"],
+                   "rejected_rows": db.query_one("SELECT COUNT(*) n FROM ingest_rejects")["n"]}}
+
+
+_queue_cache = {"key": None, "body": None}
+
+
+@app.get("/api/queue")
+def queue(fresh: bool = False, limit: int = 50):
+    """Prioritization API. The serialized response is cached per (data_version, fault state) and invalidated by any
+    ingest, scenario or case change; ?fresh=true forces a full recompute of all roles and fusion."""
+    key = (db.kv_get("data_version", 0), json.dumps(Faults.as_dict(), sort_keys=True), limit)
+    if not fresh and _queue_cache["key"] == key:
+        return Response(_queue_cache["body"], media_type="application/json", headers={"X-Cache": "hit"})
+    body = json.dumps(_queue_payload(fresh, limit), ensure_ascii=False, default=str).encode()
+    _queue_cache.update(key=key, body=body)
+    return Response(body, media_type="application/json", headers={"X-Cache": "miss"})
+
+
+def _queue_payload(fresh, limit):
+    res = pipeline.compute(force=fresh)
+    out = pipeline.public(res)
+    out["items"] = [{k: v for k, v in it.items() if k != "explanation"} | {"explanation": it["explanation"]} for it in out["items"][:limit]]
+    open_cases = {c["dma_id"]: c for c in cases.list_cases() if c["status"] != "closed"}
+    for it in out["items"]:
+        c = open_cases.get(it["dma_id"])
+        it["case"] = {k: c[k] for k in ("case_id", "status", "owner", "assigned_to", "sent_to", "next_step")} if c else None
+    return out
+
+
+@app.get("/api/dma/{dma_id}")
+def dma_detail(dma_id: str):
+    res = pipeline.compute()
+    it = next((x for x in res["items"] if x["dma_id"] == dma_id), None)
+    if it is None:
+        raise HTTPException(404, f"unknown DMA {dma_id}")
+    roles = it["_roles"]
+    reports = [a for a in res["reports_annotated"] if a.get("dma_id") == dma_id]
+    return {"item": {k: v for k, v in it.items() if k != "_roles"}, "roles": roles, "reports": reports,
+            "dma": db.query_one("SELECT * FROM dma_master WHERE dma_id=?", (dma_id,)),
+            "observations": db.query("SELECT ts, metered_consumption_kl, night_flow_kl_h, inflow_kl, data_quality_flags, source, observed_ts FROM dma_metrics WHERE dma_id=? AND source!='generated' ORDER BY ts, id", (dma_id,)),
+            "cases": [c for c in cases.list_cases() if c["dma_id"] == dma_id]}
+
+
+@app.get("/api/map")
+def map_layer():
+    res = pipeline.compute()
+    geo_path = DATA_PACK / "samples" / "dma_boundaries.geojson"
+    geo = json.loads(geo_path.read_text()) if geo_path.exists() else {"features": []}
+    items = {it["dma_id"]: it for it in res["items"]}
+    dmas = db.query("SELECT * FROM dma_master")
+    return {"dmas": [{**d, "rank": items[d["dma_id"]]["rank"], "score": items[d["dma_id"]]["priority_score"],
+                      "band": items[d["dma_id"]]["confidence_band"], "feed": items[d["dma_id"]]["feed_status"],
+                      "hypotheses": items[d["dma_id"]]["hypotheses"]} for d in dmas],
+            "polygons": geo.get("features", []), "sites": db.query("SELECT * FROM critical_sites"),
+            "reports": [{"report_id": a["report_id"], "lat": a["lat"], "lon": a["lon"], "dma_id": a["dma_id"], "dup": bool(a["dup_of"])}
+                        for a in res["reports_annotated"] if a.get("lat") is not None]}
+
+
+@app.get("/api/reports")
+def reports_view():
+    res = pipeline.compute()
+    return {"reports": res["reports_annotated"], "needs_review": res["reports_review"]}
+
+
+@app.get("/api/dispatch-plan")
+def dispatch_plan():
+    return pipeline.compute()["dispatch_plan"]
+
+
+@app.get("/api/work-orders")
+def work_orders():
+    return db.query("SELECT * FROM work_orders ORDER BY opened_at")
+
+
+# ---------------------------------------------------------------- cases
+class CaseCreate(BaseModel):
+    dma_id: str = Field(pattern=r"^DMA-[A-Z]{3}-[0-9]{3}$")
+    title: Optional[str] = Field(None, max_length=200)
+
+
+class CaseTransition(BaseModel):
+    to_status: Literal["assigned", "acknowledged", "in_progress", "escalated", "resolved", "closed", "false_positive"]
+    owner: Optional[str] = Field(None, max_length=60)
+    assigned_to: Optional[str] = Field(None, max_length=60)
+    sent_to: Optional[str] = Field(None, max_length=60)
+    next_step: Optional[str] = Field(None, max_length=300)
+    note: Optional[str] = Field(None, max_length=1000)
+    resolution: Optional[str] = Field(None, max_length=200)
+    confirm_review: bool = False
+
+
+@app.get("/api/cases")
+def list_cases_api():
+    return cases.list_cases()
+
+
+@app.post("/api/cases", status_code=201)
+def create_case_api(body: CaseCreate, who=Depends(actor)):
+    res = pipeline.compute()
+    it = next((x for x in res["items"] if x["dma_id"] == body.dma_id), None)
+    if it is None:
+        raise HTTPException(404, "unknown DMA")
+    cid = cases.create_case(body.dma_id, who["name"], who["role"], item=it, title=body.title, sim_ts=res["as_of"])
+    return {"case_id": cid}
+
+
+@app.post("/api/cases/{case_id}/transition")
+def transition_api(case_id: str, body: CaseTransition, who=Depends(actor)):
+    case = db.query_one("SELECT * FROM cases WHERE case_id=?", (case_id,))
+    if not case:
+        raise HTTPException(404, "case not found")
+    res = pipeline.compute()
+    it = next((x for x in res["items"] if x["dma_id"] == case["dma_id"]), {})
+    if body.to_status == "false_positive" and who["role"] not in ("nrw_analyst", "coordinator"):
+        raise HTTPException(403, "only an NRW analyst or coordinator can mark a false positive")
+    prev = cases.transition(case_id, body.to_status, who["name"], who["role"], owner=body.owner, assigned_to=body.assigned_to,
+                            sent_to=body.sent_to, next_step=body.next_step, note=body.note, confirm_review=body.confirm_review,
+                            review_required=bool(it.get("review_required")), sim_ts=res["as_of"], resolution=body.resolution)
+    return {"case_id": case_id, "from": prev, "to": body.to_status}
+
+
+@app.get("/api/cases/{case_id}/audit")
+def case_audit_api(case_id: str):
+    return cases.case_audit(case_id)
+
+
+@app.get("/api/audit")
+def audit_all(limit: int = 200):
+    rows = db.query("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (min(limit, 1000),))
+    for r in rows:
+        r["details"] = json.loads(r["details"] or "{}")
+    return rows
+
+
+@app.get("/api/audit/export")
+def audit_export():
+    rows = db.query("SELECT * FROM audit_log ORDER BY id")
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else ["id"])
+    w.writeheader()
+    w.writerows(rows)
+    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                             headers={"Content-Disposition": "attachment; filename=case_audit_export.csv"})
+
+
+# ---------------------------------------------------------------- ingest
+ENTITY = Literal["dma_metrics", "citizen_reports", "work_orders", "pressure_events", "critical_sites", "crews",
+                 "landmark_gazetteer", "dma_master"]
+
+
+def ingest_path(p: Path, source: str):
+    text = p.read_text(encoding="utf-8-sig")
+    if p.suffix.lower() == ".json":
+        obj = json.loads(text)
+        if "sensors" in obj:
+            return scenarios.apply_pressure_feed_status(obj, source)
+        if "wo_id" in obj:
+            return scenarios.apply_work_order_update(obj, source)
+        return {"error": "unrecognised JSON payload", "accepted": 0}
+    header = next(csv.reader(io.StringIO(text)), [])
+    entity = ingest.guess_entity(header)
+    if entity is None:
+        return {"error": f"cannot infer entity from header {header}", "accepted": 0}
+    return ingest.ingest_csv_text(entity, text, source)
+
+
+@app.post("/api/ingest/{entity}")
+async def ingest_api(entity: ENTITY, request: Request, file: Optional[UploadFile] = None, who=Depends(actor)):
+    """Accepts a CSV upload (multipart 'file'), raw text/csv body, or a JSON list of records."""
+    ctype = request.headers.get("content-type", "")
+    if file is not None:
+        text = (await file.read()).decode("utf-8-sig")
+        return ingest.ingest_csv_text(entity, text, f"api-upload:{file.filename}:{who['name']}")
+    body = await request.body()
+    if len(body) > 5_000_000:
+        raise HTTPException(413, "payload too large")
+    if "json" in ctype:
+        recs = json.loads(body)
+        if not isinstance(recs, list):
+            recs = [recs]
+        return ingest.ingest_records(entity, recs, f"api-json:{who['name']}")
+    return ingest.ingest_csv_text(entity, body.decode("utf-8-sig"), f"api-csv:{who['name']}")
+
+
+@app.post("/api/ingest-json/{kind}")
+async def ingest_json_api(kind: Literal["pressure_feed_status", "work_order_update"], request: Request, who=Depends(actor)):
+    obj = await request.json()
+    if kind == "pressure_feed_status":
+        return scenarios.apply_pressure_feed_status(obj, f"api:{who['name']}")
+    return scenarios.apply_work_order_update(obj, f"api:{who['name']}", actor=who["name"], actor_role=who["role"])
+
+
+@app.get("/api/ingest/rejects")
+def rejects():
+    rows = db.query("SELECT * FROM ingest_rejects ORDER BY id DESC LIMIT 200")
+    for r in rows:
+        r["errors"] = json.loads(r["errors"])
+        r["raw"] = json.loads(r["raw"])
+    return rows
+
+
+@app.get("/api/ingest/runs")
+def runs():
+    return db.query("SELECT * FROM ingest_runs ORDER BY id DESC LIMIT 100")
+
+
+@app.post("/api/selftest/invalid-ingest")
+def invalid_test(_=Depends(admin)):
+    return ingest.ingest_csv_file("dma_metrics", DATA_PACK / "samples" / "invalid_ingest.csv", source="samples/invalid_ingest.csv(api)")
+
+
+# ---------------------------------------------------------------- scenarios / admin
+@app.get("/api/scenarios")
+def list_scenarios():
+    return {"scenarios": scenarios.SCENARIOS, "replayed": db.kv_get("replayed", [])}
+
+
+@app.post("/api/scenarios/{sid}/replay")
+def replay_api(sid: str, _=Depends(admin)):
+    if sid.upper() not in scenarios.SCENARIOS:
+        raise HTTPException(404, "scenario must be one of A-E")
+    return scenarios.replay(sid)
+
+
+@app.post("/api/reset")
+def reset_api(_=Depends(admin)):
+    Faults.model_down, Faults.db_down, Faults.roles_down = False, False, set()
+    r = scenarios.bootstrap()
+    return {"status": "baseline reloaded", "generated_history_rows": r["generated_history_rows"],
+            "invalid_rejected": r["invalid_ingest_test"]["rejected"]}
+
+
+@app.post("/api/holdout-selftest")
+def holdout_api(apply: bool = False, _=Depends(admin)):
+    return scenarios.holdout_selftest(apply=apply)
+
+
+class FaultBody(BaseModel):
+    model_down: Optional[bool] = None
+    db_down: Optional[bool] = None
+    roles_down: Optional[list[Literal["temporal", "hydraulic", "reports", "impact"]]] = None
+
+
+@app.get("/api/admin/faults")
+def get_faults():
+    return Faults.as_dict()
+
+
+@app.post("/api/admin/faults")
+def set_faults(body: FaultBody, _=Depends(admin)):
+    if body.model_down is not None:
+        Faults.model_down = body.model_down
+    if body.db_down is not None:
+        Faults.db_down = body.db_down
+    if body.roles_down is not None:
+        Faults.roles_down = set(body.roles_down)
+    log_event("resilience", "fault state changed", faults=Faults.as_dict())
+    return Faults.as_dict()
+
+
+@app.get("/api/events")
+def events(limit: int = 100):
+    rows = db.query("SELECT * FROM events ORDER BY id DESC LIMIT ?", (min(limit, 500),))
+    for r in rows:
+        r["payload"] = json.loads(r["payload"])
+    return rows
+
+
+# ---------------------------------------------------------------- UI
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")

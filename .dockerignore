@@ -1,0 +1,6 @@
+var/
+**/__pycache__/
+.git
+docs/figures/*.png
+loadtest/results/
+*.pdf

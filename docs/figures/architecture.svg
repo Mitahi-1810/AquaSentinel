@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 760" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker>
+    <style>
+      .box{rx:12;stroke-width:1.6}
+      .t{font-size:16px;font-weight:700;fill:#0f172a}
+      .s{font-size:12.5px;fill:#334155}
+      .h{font-size:13px;font-weight:700;letter-spacing:.08em;fill:#64748b}
+      .ln{stroke:#64748b;stroke-width:1.8;fill:none;marker-end:url(#a)}
+      .dash{stroke:#94a3b8;stroke-width:1.4;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1400" height="760" fill="#ffffff"/>
+  <text x="40" y="44" font-size="24" font-weight="800" fill="#0f172a">AquaSentinel: ingest → roles → fusion → app → monitoring</text>
+
+  <!-- column headers -->
+  <text class="h" x="40" y="92">SOURCES</text>
+  <text class="h" x="268" y="92">INGEST</text>
+  <text class="h" x="520" y="92">INTELLIGENCE ROLES (isolated)</text>
+  <text class="h" x="878" y="92">FUSION + DECISION</text>
+  <text class="h" x="1150" y="92">OPERATOR</text>
+
+  <!-- sources -->
+  <g>
+    <rect class="box" x="40" y="108" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="134">DMA metrics</text><text class="s" x="54" y="155">night flow · inflow · metered</text>
+    <rect class="box" x="40" y="182" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="208">Pressure telemetry</text><text class="s" x="54" y="229">events · feed status JSON</text>
+    <rect class="box" x="40" y="256" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="282">Work orders</text><text class="s" x="54" y="303">open WOs · closure updates</text>
+    <rect class="box" x="40" y="330" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="356">Citizen reports</text><text class="s" x="54" y="377">Bangla · English · Banglish</text>
+    <rect class="box" x="40" y="404" width="190" height="62" fill="#f1f5f9" stroke="#94a3b8"/><text class="t" x="54" y="430">Context</text><text class="s" x="54" y="451">DMAs · sites · crews · gazetteer</text>
+    <text class="s" x="40" y="492">via API · CLI · inbox file watcher</text>
+  </g>
+
+  <!-- ingest -->
+  <rect class="box" x="268" y="150" width="210" height="150" fill="#eff6ff" stroke="#3b82f6"/>
+  <text class="t" x="284" y="178">Schema validation</text>
+  <text class="s" x="284" y="200">Data_Pack JSON schemas</text>
+  <text class="s" x="284" y="218">strict UTC · DMA foreign key</text>
+  <text class="s" x="284" y="236">quirks: null, pipe flags,</text>
+  <text class="s" x="284" y="254">flag-only overlays</text>
+  <text class="s" x="284" y="280" fill="#b91c1c">✕ rejects → log + table</text>
+  <rect class="box" x="268" y="316" width="210" height="76" fill="#eff6ff" stroke="#3b82f6"/>
+  <text class="t" x="284" y="344">History generator</text><text class="s" x="284" y="366">35 d/DMA · seeded · labelled</text><text class="s" x="284" y="383">source = generated</text>
+  <rect class="box" x="268" y="410" width="210" height="64" fill="#f8fafc" stroke="#64748b"/>
+  <text class="t" x="284" y="436">SQLite (WAL)</text><text class="s" x="284" y="456">metrics · cases · audit · events</text>
+
+  <!-- roles -->
+  <rect class="box" x="520" y="108" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
+  <text class="t" x="536" y="134">① Temporal / NRW anomaly</text>
+  <text class="s" x="536" y="155">robust 28 d baseline · CUSUM · Theil-Sen</text>
+  <text class="s" x="536" y="173">Isolation Forest · leak / billing / demand attribution</text>
+  <rect class="box" x="520" y="206" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
+  <text class="t" x="536" y="232">② Hydraulic / stress</text>
+  <text class="s" x="536" y="253">pressure vs demand · feed freshness</text>
+  <text class="s" x="536" y="271">WO age / SLA · learned logistic weights</text>
+  <rect class="box" x="520" y="304" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
+  <text class="t" x="536" y="330">③ Citizen reports NLP</text>
+  <text class="s" x="536" y="351">language re-detect · symptoms + negation</text>
+  <text class="s" x="536" y="369">gazetteer → DMA · TF-IDF dedup · echo detection</text>
+  <rect class="box" x="520" y="402" width="320" height="86" fill="#ecfdf5" stroke="#10b981"/>
+  <text class="t" x="536" y="428">④ Impact ranker</text>
+  <text class="s" x="536" y="449">LightGBM P(loss) · NRW band kL/d</text>
+  <text class="s" x="536" y="467">critical sites 400 m · population · SLA</text>
+
+  <!-- fusion -->
+  <rect class="box" x="878" y="150" width="236" height="250" fill="#fff7ed" stroke="#f97316" stroke-width="2.4"/>
+  <text class="t" x="894" y="180">Fusion policy layer</text>
+  <text class="s" x="894" y="200">versioned: fusion-policy-1.4</text>
+  <text class="s" x="894" y="226">• conflict rules</text>
+  <text class="s" x="894" y="246">  reports↑ + SCADA flat → verify first</text>
+  <text class="s" x="894" y="266">• confidence + caps</text>
+  <text class="s" x="894" y="286">• review_required</text>
+  <text class="s" x="894" y="306">• frozen rank on stale feeds</text>
+  <text class="s" x="894" y="326">• fallback ranker if model down</text>
+  <text class="s" x="894" y="346">• safe next step only</text>
+  <text class="s" x="894" y="372" font-weight="700" fill="#9a3412">→ score · factors · confidence</text>
+  <rect class="box" x="878" y="414" width="112" height="66" fill="#fff7ed" stroke="#f97316"/>
+  <text class="t" x="890" y="440" font-size="14">Crew MILP</text><text class="s" x="890" y="460">proposal only</text>
+  <rect class="box" x="1002" y="414" width="112" height="66" fill="#fff7ed" stroke="#f97316"/>
+  <text class="t" x="1014" y="440" font-size="14">Explainer</text><text class="s" x="1014" y="460">EN + বাংলা</text>
+
+  <!-- operator -->
+  <rect class="box" x="1150" y="150" width="212" height="170" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+  <text class="t" x="1166" y="178">Operator UI</text>
+  <text class="s" x="1166" y="200">ranked queue + factor bars</text>
+  <text class="s" x="1166" y="220">evidence · alternatives</text>
+  <text class="s" x="1166" y="240">ward map · Bangla alert</text>
+  <text class="s" x="1166" y="260">coordinator · crew lead ·</text>
+  <text class="s" x="1166" y="280">NRW analyst</text>
+  <text class="s" x="1166" y="304" fill="#4338ca" font-weight="700">human approves dispatch</text>
+  <rect class="box" x="1150" y="336" width="212" height="100" fill="#eef2ff" stroke="#6366f1"/>
+  <text class="t" x="1166" y="362">Case workflow</text>
+  <text class="s" x="1166" y="383">assign → ack → act →</text>
+  <text class="s" x="1166" y="401">resolve / escalate / close</text>
+  <text class="s" x="1166" y="421">audit trail · CSV export</text>
+
+  <!-- monitoring band -->
+  <rect class="box" x="40" y="560" width="1322" height="150" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text class="h" x="58" y="590">OBSERVABILITY &amp; DEPLOYMENT</text>
+  <rect class="box" x="58" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="74" y="634">/health · /ready</text><text class="s" x="74" y="656">per-role status, ingest status,</text><text class="s" x="74" y="674">degraded DMAs</text>
+  <rect class="box" x="326" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="342" y="634">/metrics → Prometheus</text><text class="s" x="342" y="656">latency, ingest, roles, fusion,</text><text class="s" x="342" y="674">review queue, case transitions</text>
+  <rect class="box" x="594" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="610" y="634">Grafana dashboard</text><text class="s" x="610" y="656">12 panels, auto-provisioned</text>
+  <rect class="box" x="862" y="606" width="250" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="878" y="634">JSON logs, PII-redacted</text><text class="s" x="878" y="656">fusion · case · ingest · fault events</text>
+  <rect class="box" x="1130" y="606" width="214" height="84" fill="#fff" stroke="#94a3b8"/><text class="t" x="1146" y="634">docker compose up</text><text class="s" x="1146" y="656">or k8s (kustomize) · ./run.sh</text>
+
+  <!-- arrows -->
+  <path class="ln" d="M230 139 H250 V200 H266"/>
+  <path class="ln" d="M230 213 H266"/>
+  <path class="ln" d="M230 287 H250 V240 H266"/>
+  <path class="ln" d="M230 361 H250 V260 H266"/>
+  <path class="ln" d="M230 435 H250 V280 H266"/>
+  <path class="ln" d="M373 300 V314"/>
+  <path class="ln" d="M373 392 V408"/>
+  <path class="ln" d="M478 442 H500 V151 H518"/>
+  <path class="ln" d="M500 249 H518"/>
+  <path class="ln" d="M500 347 H518"/>
+  <path class="ln" d="M500 445 H518"/>
+  <path class="ln" d="M840 151 H860 V200 H876"/>
+  <path class="ln" d="M840 249 H876"/>
+  <path class="ln" d="M840 347 H876"/>
+  <path class="ln" d="M840 445 H860 V380 H876"/>
+  <path class="ln" d="M1114 235 H1148"/>
+  <path class="ln" d="M1114 447 H1132 V300 H1148"/>
+  <path class="ln" d="M1256 320 V334"/>
+  <path class="dash" d="M996 400 V558"/>
+  <path class="dash" d="M373 474 V558"/>
+  <path class="dash" d="M1256 436 V558"/>
+</svg>

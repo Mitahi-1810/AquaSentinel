@@ -96,7 +96,12 @@ def compute(force=False):
         for it in items:
             if it["feed_status"] not in ("stale", "offline"):
                 new_good[it["dma_id"]] = {"score": it["priority_score"], "as_of": iso(snap.as_of)}
-        plan = optimizer.propose(items, snap.crews, snap.as_of)
+        try:  # districts a crew just finished are not proposed again until new readings arrive
+            from .cases import handled
+            done = handled()
+        except Exception:
+            done = {}
+        plan = optimizer.propose([it for it in items if it["dma_id"] not in done], snap.crews, snap.as_of)
         degraded = [it["dma_id"] for it in items if it["feed_status"] in ("stale", "offline") or "stale_metrics" in [c["type"] for c in it["conflicts"]]]
         result = {
             "as_of": iso(snap.as_of), "computed_at": iso(utcnow()), "data_version": snap.data_version,

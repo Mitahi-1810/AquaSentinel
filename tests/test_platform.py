@@ -1,6 +1,7 @@
 """End-to-end tests: ingest validation, scenarios A–E, fusion safety rules, case workflow, resilience.
 Run: python -m pytest -q tests"""
 import os
+import time
 import tempfile
 
 os.environ["VAR_DIR"] = tempfile.mkdtemp(prefix="aqua-test-")
@@ -442,3 +443,19 @@ def test_analyst_desk_sends_unclear_cases_on_to_the_coordinator(client):
     esc = next(t for t in coord if t["kind"] == "escalation" and t["dma_id"] == "DMA-DHN-003")
     assert "Analyst-1" in esc["who_asked"] and esc["note"] == "please send a crew"
     assert esc["review_reason"].startswith("Check first:") and "<" not in esc["review_reason"]
+
+
+def test_handled_district_leaves_queue_until_new_readings(client):
+    def gul():
+        return next(i for i in client.get("/api/queue").json()["items"] if i["dma_id"] == "DMA-GUL-014")
+    assert gul()["handled"] is None
+    cid = gul()["case"]["case_id"]
+    for body in ({"to_status": "assigned", "assigned_to": "CREW-N1", "sent_to": "crew_lead_night", "confirm_review": True},
+                 {"to_status": "acknowledged"}, {"to_status": "in_progress"}, {"to_status": "resolved", "resolution": "leak_repaired"}):
+        assert client.post(f"/api/cases/{cid}/transition", headers=COORD, json=body).status_code == 200
+    h = gul()["handled"]
+    assert h["case_id"] == cid and h["resolution"] == "leak_repaired"
+    assert next(d for d in client.get("/api/map").json()["dmas"] if d["dma_id"] == "DMA-GUL-014")["handled"]
+    time.sleep(1.1)
+    client.post("/api/reset")  # fresh readings arrive: the district is judged again
+    assert gul()["handled"] is None

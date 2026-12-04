@@ -101,6 +101,20 @@ def transition(case_id, to_status, actor, actor_role, owner=None, assigned_to=No
     return prev
 
 
+DONE = ("resolved", "false_positive", "closed")
+
+
+def handled():
+    """Districts whose latest case was finished after their newest readings arrived. They leave the active queue
+    until new data comes in; then they are judged again on the fresh readings."""
+    rows = db.query("""SELECT c.* FROM cases c
+        JOIN (SELECT dma_id, MAX(updated_at) u FROM cases GROUP BY dma_id) l ON l.dma_id=c.dma_id AND l.u=c.updated_at
+        WHERE c.status IN ('resolved','false_positive','closed')
+          AND c.updated_at >= COALESCE((SELECT MAX(ingested_at) FROM dma_metrics m WHERE m.dma_id=c.dma_id), '')""")
+    return {r["dma_id"]: {"case_id": r["case_id"], "status": r["status"], "resolution": r["resolution"], "at": r["updated_at"]}
+            for r in rows}
+
+
 def list_cases():
     return db.query("SELECT * FROM cases ORDER BY CASE status WHEN 'closed' THEN 1 ELSE 0 END, COALESCE(priority_score,0) DESC, case_id")
 

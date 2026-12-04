@@ -131,11 +131,8 @@ def build(res, who):
                "assignee_role": c.get("assignee_role")} for c in crews if c.get("usable")]
     role = who["role"]
     tasks, fyi = [], []
-    # a district a crew just finished is not proposed again until new data shows a problem there
-    recent_done = {c["dma_id"]: c for c in db.query(
-        "SELECT * FROM cases WHERE status IN ('closed','resolved','false_positive') AND resolution IS NOT NULL "
-        "AND updated_at >= ? ORDER BY updated_at", (_hours_ago(12),))}
-    done_version = {c["dma_id"]: c for c in recent_done.values()}
+    # a district that was just handled is not proposed again until new readings arrive for it
+    done_version = cases.handled()
 
     if role in ("coordinator", "system"):
         # 1. a crew or the analyst asked for a crew
@@ -153,11 +150,6 @@ def build(res, who):
             if not it or (c and (c["status"] in ACTIVE and c.get("assigned_to") == a["crew_id"]
                                  or c["status"] in ("escalated", "resolved", "false_positive"))):
                 continue
-            if a["dma_id"] in done_version and not c:
-                d = done_version[a["dma_id"]]
-                fyi.append(f"{it['dma_name']} was handled a short while ago ({RESOLUTION_PLAIN.get(d['resolution'], d['resolution']).lower()}). "
-                           "It is not proposed again until new readings show a problem.")
-                continue
             busy = c and c["status"] in ACTIVE and c.get("assigned_to")
             tasks.append(_base(it, c) | {
                 "kind": "trip", "title": f"Send {a['crew_name']} to {it['dma_name']}?",
@@ -173,7 +165,11 @@ def build(res, who):
                     "gist": f"Result: {RESOLUTION_PLAIN.get(c.get('resolution') or '', c.get('resolution') or 'recorded')}.",
                     "facts": ["Closing it files the result. It also becomes a training example for the model."],
                     "do": "Close the case.", "buttons": [{"act": "close_case", "label": "Close case", "style": "primary"}]})
-        desk = [it for it in res["items"] if _desk_item(it, open_cases.get(it["dma_id"]))]
+        for dma, d in done_version.items():
+            if dma in items and d["status"] == "closed":
+                fyi.append(f"{items[dma]['dma_name']} was handled a short while ago ({RESOLUTION_PLAIN.get(d['resolution'] or '', 'case closed').lower()}). "
+                           "It stays out of the queue until new readings arrive.")
+        desk = [it for it in res["items"] if it["dma_id"] not in done_version and _desk_item(it, open_cases.get(it["dma_id"]))]
         if desk:
             fyi.append(f"{len(desk)} unclear {'signal is' if len(desk) == 1 else 'signals are'} with the NRW analyst for a desk check: "
                        + ", ".join(it["dma_name"] for it in desk) + ".")
@@ -188,7 +184,7 @@ def build(res, who):
     if role == "nrw_analyst":
         for it in res["items"]:
             c = open_cases.get(it["dma_id"])
-            if not _desk_item(it, c):
+            if it["dma_id"] in done_version or not _desk_item(it, c):
                 continue
             q = _desk_question(it)
             tasks.append(_base(it, c) | {"kind": "desk", "title": f"{it['dma_name']}: {q}", "choices": NOT_LEAK,
@@ -231,11 +227,6 @@ def build(res, who):
 
     tk = sum(t["money"]["tk_day"] for t in tasks if t["kind"] in ("trip", "escalation"))
     return {"me": permissions.me(who), "tasks": tasks, "fyi": fyi, "headline": _headline(role, tasks, tk)}
-
-
-def _hours_ago(h):
-    from datetime import datetime, timedelta, timezone
-    return (datetime.now(timezone.utc) - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _desk_item(it, c):

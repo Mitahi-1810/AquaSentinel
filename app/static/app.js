@@ -63,7 +63,9 @@ const tk = (n) => (n == null ? "–" : "Tk " + Math.round(n).toLocaleString("en-
 const kl = (n) => (n == null ? "–" : Math.round(n).toLocaleString("en-IN"));
 function renderKpis(q) {
   const c = q.city || {}, items = q.items || [];
-  const top = items[0], review = items.filter((i) => i.review_required).length;
+  const live = items.filter((i) => !i.handled), top = live[0], review = live.filter((i) => i.review_required).length;
+  const nDone = items.length - live.length;
+  const waitTk = live.reduce((a, i) => a + (((i.economics || {}).event || {}).cost_of_waiting_tk_day || 0), 0);
   const degraded = (q.degraded_dmas || []).length;
   const bad = q.mode && q.mode !== "normal";
   $("#hero").classList.toggle("degraded", !!bad);
@@ -71,14 +73,16 @@ function renderKpis(q) {
   $("#heroEyebrow").textContent = `Dhaka network · ${items.length} districts · data as of ${local} Dhaka time`;
   if (q.cached) {
     $("#heroH").innerHTML = `The database is down. <span class="soft">You are looking at the last good ranking, read-only.</span>`;
-  } else if (c.cost_of_waiting_tk_day > 0 && top) {
-    $("#heroH").innerHTML = `Leaks are costing ${tk(c.cost_of_waiting_tk_day)} a day. <span class="soft">Start with ${esc(top.dma_name)}.</span>`;
+  } else if (waitTk > 0 && top) {
+    $("#heroH").innerHTML = `Leaks are costing ${tk(waitTk)} a day. <span class="soft">Start with ${esc(top.dma_name)}.</span>`;
+  } else if (nDone && (!top || !waitTk)) {
+    $("#heroH").innerHTML = `No active leaks right now. <span class="soft">${nDone} handled tonight; new readings will confirm the fixes.</span>`;
   } else if (top) {
     $("#heroH").innerHTML = `No active loss event. <span class="soft">${esc(top.dma_name)} is still worth a look.</span>`;
   }
   $("#heroLead").textContent = top ? `${(top.plain || {}).do || top.action_label}`.replace(/\.$/, "") + `. ${degraded ? `${degraded} district${degraded > 1 ? "s are" : " is"} running on late data, so ${degraded > 1 ? "their" : "its"} confidence is capped.` : `It ranks first with ${top.confidence_band} confidence.`} The system proposes; a person approves every dispatch.` : "";
   $("#kpis").innerHTML = `
-    <div class="kpi"><div class="k">Cost of waiting</div><div class="v">${tk(c.cost_of_waiting_tk_day)}<small>/ day</small></div><div class="s">${c.active_events ?? 0} active loss event${c.active_events === 1 ? "" : "s"}, at production cost</div></div>
+    <div class="kpi"><div class="k">Cost of waiting</div><div class="v">${tk(waitTk)}<small>/ day</small></div><div class="s">${nDone ? `${nDone} district${nDone > 1 ? "s" : ""} handled, waiting for new readings` : `${c.active_events ?? 0} active loss event${c.active_events === 1 ? "" : "s"}, at production cost`}</div></div>
     <div class="kpi"><div class="k">Water lost to active events</div><div class="v">${kl(c.event_excess_kl_day)}<small>kL / day</small></div><div class="s">above each district's own baseline</div></div>
     <div class="kpi"><div class="k">Enough water for</div><div class="v">${kl(c.people_equivalent)}<small>people</small></div><div class="s">at 150 litres per person per day</div></div>
     <div class="kpi"><div class="k">Non-revenue water</div><div class="v">${c.nrw_pct ?? "–"}<small>%</small></div><div class="s">${kl(c.nrw_kl_day)} of ${kl(c.system_input_kl_day)} kL/day not billed</div></div>
@@ -95,9 +99,12 @@ function chipsFor(it) {
   if (it.case) c.push(`<span class="chip case" title="${esc(it.case.case_id)}${it.case.owner ? " · " + esc(it.case.owner) : ""}">${esc(STATUS_TXT[it.case.status] || it.case.status)}</span>`);
   return c.join("");
 }
+const RES_TXT = { leak_repaired: "leak found and fixed", leak_found_needs_excavation: "leak found, digging needed", leak_confirmed: "leak confirmed",
+  no_fault_found: "no leak found", meter_or_billing_issue: "meter or billing problem", billing_artifact_confirmed: "billing error, not a leak", false_positive: "not a leak" };
 function renderQueue(q) {
-  $("#queueMeta").textContent = `${q.items.length} districts`;
-  $("#queueList").innerHTML = q.items.map((it) => {
+  const active = q.items.filter((it) => !it.handled), done = q.items.filter((it) => it.handled);
+  $("#queueMeta").textContent = `${active.length} to look at${done.length ? ` · ${done.length} done` : ""}`;
+  const card = (it) => {
     const total = it.factors.reduce((a, f) => a + f.points, 0) || 1;
     const ev = (it.economics || {}).event || {};
     return `<div class="qcard ${S.sel === it.dma_id ? "sel" : ""}" data-dma="${esc(it.dma_id)}">
@@ -107,7 +114,13 @@ function renderQueue(q) {
       <div class="chips"><span class="conf ${it.confidence_band}" title="confidence ${fmt(it.confidence, 2)}">${SURE_TXT[it.confidence_band]}</span>${ev.cost_of_waiting_tk_day ? `<span class="chip money">${tk(ev.cost_of_waiting_tk_day)}/day</span>` : ""}${chipsFor(it)}</div>
       <div class="fbar" title="ranking factors">${it.factors.map((f) => `<div class="f-${f.factor}" style="width:${(100 * f.points) / Math.max(total, 1)}%"></div>`).join("")}</div>
     </div>`;
-  }).join("");
+  };
+  const doneCard = (it) => `<div class="qcard done ${S.sel === it.dma_id ? "sel" : ""}" data-dma="${esc(it.dma_id)}">
+      <div class="qtop"><span class="tick">✓</span><div><div class="qname">${esc(it.dma_name)}</div>
+      <div class="qsub">${esc(RES_TXT[it.handled.resolution] || (it.handled.status === "closed" ? "case closed" : "handled"))} · ${esc(it.handled.case_id)}</div></div></div></div>`;
+  $("#queueList").innerHTML = (active.length ? active.map(card).join("") : `<div class="allclear small"><b>Nothing left to look at.</b> Every district with a signal has been handled.</div>`) +
+    (done.length ? `<details class="donebox" ${S.doneOpen ? "open" : ""}><summary>Done <span class="muted">${done.length} · back in the queue if new readings still show a problem</span></summary>${done.map(doneCard).join("")}</details>` : "");
+  const db = $("#queueList .donebox"); if (db) db.ontoggle = () => { S.doneOpen = db.open; };
   document.querySelectorAll(".qcard").forEach((el) => el.onclick = () => selectDma(el.dataset.dma));
 }
 
@@ -384,17 +397,17 @@ function drawMap() {
   const tipOpt = { sticky: true, direction: "top", offset: [0, -8], className: "mtipwrap", opacity: 1 };
   m.dmas.slice().sort((a, b) => a.score - b.score).forEach((d) => {
     const sel = S.sel === d.dma_id, stale = ["stale", "offline"].includes(d.feed);
-    const style = { color: sel ? "#0d0d0d" : BAND[d.band], weight: sel ? 3 : 1.6, dashArray: stale ? "6 5" : null,
-      fillColor: prio(d.score), fillOpacity: 0.16 + 0.42 * (d.score / 100) };
+    const style = { color: sel ? "#0d0d0d" : d.handled ? "#8e8e93" : BAND[d.band], weight: sel ? 3 : 1.6, dashArray: stale ? "6 5" : null,
+      fillColor: d.handled ? "#a1a1a6" : prio(d.score), fillOpacity: d.handled ? 0.12 : 0.16 + 0.42 * (d.score / 100) };
     const shape = poly[d.dma_id]
       ? L.geoJSON(poly[d.dma_id], { style: () => style })
       : L.circle([d.centroid_lat, d.centroid_lon], { radius: Math.max(380, Math.min(720, Math.sqrt(d.population_est) * 2.6)), ...style, fillOpacity: style.fillOpacity * 0.8 });
     shape.bindTooltip(dmaTip(d, m.report_counts[d.dma_id]) + `<div class="mt-f">${poly[d.dma_id] ? "Boundary from the data pack" : "Approximate area: no boundary in the data pack"}</div>`, tipOpt);
     shape.on("click", () => selectDma(d.dma_id));
     if (M.on.areas) M.groups.areas.addLayer(shape);
-    const top = d.rank <= 3;
+    const top = d.rank <= 3 && !d.handled;
     const icon = L.divIcon({ className: "mkwrap", iconSize: null,
-      html: `<div class="mk ${top ? "top" : ""} ${sel ? "sel" : ""}"><i style="background:${BAND[d.band]}"></i><b>${d.rank}</b><span>${esc(d.dma_id.slice(4))}</span><em>${fmt(d.score)}</em></div>` });
+      html: d.handled ? `<div class="mk done ${sel ? "sel" : ""}"><b>✓</b><span>${esc(d.dma_id.slice(4))}</span><em>done</em></div>` : `<div class="mk ${top ? "top" : ""} ${sel ? "sel" : ""}"><i style="background:${BAND[d.band]}"></i><b>${d.rank}</b><span>${esc(d.dma_id.slice(4))}</span><em>${fmt(d.score)}</em></div>` });
     const mk = L.marker([d.centroid_lat, d.centroid_lon], { icon, zIndexOffset: sel ? 2000 : 1000 - d.rank, riseOnHover: true })
       .bindTooltip(dmaTip(d, m.report_counts[d.dma_id]), tipOpt).on("click", () => selectDma(d.dma_id));
     M.groups.badges.addLayer(mk);
@@ -677,7 +690,7 @@ async function refresh() {
     const q = await api("/api/queue");
     S.queue = q; renderTop(q); renderKpis(q); renderQueue(q);
     $("#dispatchMini").innerHTML = q.dispatch_plan ? dispatchHTML(q.dispatch_plan) : `<div class="small muted">unavailable (read-only snapshot)</div>`;
-    if (!S.sel && q.items.length) { S.sel = q.items[0].dma_id; loadDetail(S.sel); }
+    if (!S.sel && q.items.length) { S.sel = (q.items.find((it) => !it.handled) || q.items[0]).dma_id; loadDetail(S.sel); }
     if (S.tab === "command" && !q.cached) renderMap().catch(() => {});
   } catch (e) { $("#banner").className = "banner red"; $("#banner").textContent = "API unreachable: " + e.message + " (retrying)"; }
 }

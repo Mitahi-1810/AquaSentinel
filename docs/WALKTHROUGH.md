@@ -81,7 +81,7 @@ Switch "You are" in the top right. The tabs and the home screen change, and the 
 1. The coordinator sees "Send Night Acoustic Crew 1 to Mohammadpur Beribadh?" with the facts, the plan and the taka cost, and presses **Send crew**.
 2. The crew lead sees the job, presses **Accept**, then **I'm on site**, then **Finished** and picks what they found.
 3. If they found a leak that needs digging, it goes back to the coordinator as "Help asked for". Otherwise the coordinator gets "Work finished", with one button to close it.
-4. The result is saved as a training example for the model, and the district is not proposed again until new readings show a problem.
+4. The result is saved as a training example for the model. The district leaves the investigation queue and moves to a collapsed **Done** list, with a checkmark on the map. The headline and the crew plan stop counting it. When new readings arrive for that district, it comes back into the queue and is judged again on the fresh data, so a repair that didn't hold shows up again.
 5. Unclear signals, such as Scenario B's ten complaints from four people, go to the analyst's desk instead. The analyst decides "not a leak" or "needs a crew", and "needs a crew" lands at the top of the coordinator's list.
 
 Every card is written in plain words: what's happening ("Probably a hidden leak."), the facts behind it, the plan, and how sure the system is ("very likely", "fairly likely", "unsure"). The technical evidence is still one click away under **Show the evidence**. It opens by default for the analyst.

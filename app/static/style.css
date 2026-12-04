@@ -361,3 +361,15 @@ details.evidence>summary .muted{font-weight:400;font-size:12.5px;margin-left:6px
 @media(max-width:1600px){.casegrid{grid-template-columns:1fr 1fr}}
 .btn:disabled{opacity:.35}
 .actor select{max-width:290px}
+/* handled districts leave the active queue */
+.donebox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line2)}
+.donebox>summary{cursor:pointer;list-style:none;padding:6px 10px;font-weight:600;font-size:13.5px}
+.donebox>summary::-webkit-details-marker{display:none}
+.donebox>summary::before{content:"▸";display:inline-block;width:14px;color:var(--mut)}
+.donebox[open]>summary::before{content:"▾"}
+.donebox>summary .muted{font-weight:400;font-size:12px;margin-left:4px}
+.qcard.done{padding:10px 14px}
+.qcard.done .qname{font-weight:550;color:var(--ink2)}
+.tick{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--hi-bg);color:var(--hi-ink);font-size:11px;font-weight:700;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.mk.done{background:#f2f2f4;color:var(--mut);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.mk.done b{color:var(--hi-ink)}.mk.done::after{border-top-color:#f2f2f4}

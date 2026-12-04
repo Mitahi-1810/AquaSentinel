@@ -199,6 +199,9 @@ def _queue_payload(fresh, limit):
     for it in out["items"]:
         c = open_cases.get(it["dma_id"])
         it["case"] = {k: c[k] for k in ("case_id", "status", "owner", "assigned_to", "sent_to", "next_step")} if c else None
+    done = cases.handled()
+    for it in out["items"]:
+        it["handled"] = done.get(it["dma_id"])
     return out
 
 
@@ -304,6 +307,8 @@ def map_layer():
             gaz[row["landmark"].strip().lower()] = {"landmark": row["landmark"], "dma_id": row["dma_id"],
                                                     "lat": float(row["lat"]), "lon": float(row["lon"])}
 
+    dma_id_done = cases.handled()
+
     def dma_row(d):
         it = items[d["dma_id"]]
         ev = ((it.get("economics") or {}).get("event") or {})
@@ -311,7 +316,7 @@ def map_layer():
                 "confidence": it["confidence"], "feed": it["feed_status"], "hypotheses": it["hypotheses"],
                 "action": it["action_label"], "review_required": it["review_required"],
                 "cost_tk_day": ev.get("cost_of_waiting_tk_day"), "ood": it.get("ood", []),
-                "case": (it.get("case") or {}).get("status"),
+                "case": (it.get("case") or {}).get("status"), "handled": dma_id_done.get(d["dma_id"]),
                 "critical_near": [s["name"] for s in (((it.get("_roles") or {}).get("impact") or {}).get("critical_sites") or [])
                                   if s.get("within_radius")]}
 

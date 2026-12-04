@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaSentinel: judge demo guide</title>
+<style>
+:root{--ink:#111;--mut:#666;--line:#e6e6e8;--bg2:#f6f6f7;--acc:#2f6bff;--ok:#0a7d5c;--warn:#a15c00;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,"Noto Sans Bengali",sans-serif;color:var(--ink);background:#fff}
+header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px 28px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+header b{font-size:16px}
+header a{color:var(--ink);text-decoration:none;font-size:13px;padding:4px 10px;border-radius:999px;background:var(--bg2)}
+header a:hover{background:#e9e9ec}
+main{max-width:1180px;margin:0 auto;padding:24px 28px 80px}
+h1{font-size:34px;letter-spacing:-.02em;margin:10px 0 4px}
+h2{font-size:24px;margin:44px 0 10px;padding-top:10px;border-top:1px solid var(--line);letter-spacing:-.01em}
+h3{font-size:17px;margin:22px 0 6px}
+p.lead{font-size:17px;color:#333;max-width:880px}
+.mut{color:var(--mut)}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg2);font-weight:600}
+code{font:12.5px ui-monospace,Menlo,monospace;background:var(--bg2);padding:1px 6px;border-radius:6px}
+a.go{display:inline-block;font-size:12.5px;font-weight:600;color:#fff;background:var(--acc);padding:2px 9px;border-radius:999px;text-decoration:none;white-space:nowrap}
+a.go:hover{background:#1446c9}
+.say{background:#f2f6ff;border-left:4px solid var(--acc);padding:10px 14px;border-radius:0 10px 10px 0;margin:8px 0;font-style:italic}
+.box{background:var(--bg2);border-radius:14px;padding:16px 18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card b{display:block;margin-bottom:4px}
+.big{font-size:26px;font-weight:700;letter-spacing:-.02em}
+ol.steps>li{margin:0 0 16px}
+ol.steps>li>b{font-size:16px}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:#eef3ff;color:#1446c9;margin-left:4px}
+.tag.ok{background:#e8f7f1;color:var(--ok)}.tag.warn{background:#fff4e0;color:var(--warn)}.tag.bad{background:#fdeeee;color:var(--bad)}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:6px}
+.check td:first-child{width:28px;font-size:18px;color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.flow span{background:#111;color:#fff;border-radius:10px;padding:6px 11px;font-size:13px}
+.flow i{color:var(--mut);font-style:normal}
+@media print{header{display:none}h2{break-before:page}}
+</style>
+</head>
+<body>
+<header>
+  <b>AquaSentinel · judge guide</b>
+  <a href="#calm">Before they arrive</a><a href="#pitch">60-second pitch</a><a href="#demo">Demo path</a><a href="#bc">Scenario B / C</a>
+  <a href="#rubric">Rubric map</a><a href="#check">Brief checklist</a><a href="#privacy">Privacy</a><a href="#qa">Q&amp;A</a><a href="#numbers">Numbers</a><a href="#rescue">If something breaks</a>
+</header>
+<main>
+
+<h1>What the judge needs to see, and where it is</h1>
+<p class="lead">Everything below runs on <a href="http://localhost:8000" target="_blank">localhost:8000</a>. Every blue button opens the exact screen. The story is one line: <b>help a coordinator choose the next crew safely, with evidence, while the system is still running.</b> That is the brief's own last sentence. Say it first and say it last.</p>
+
+<div class="flow"><span>Data in (schema-checked)</span><i>→</i><span>4 specialists</span><i>→</i><span>Readable referee (fusion policy)</span><i>→</i><span>Ranked, costed queue</span><i>→</i><span>Person approves</span><i>→</i><span>Crew reports back</span><i>→</i><span>Model learns</span></div>
+
+<h2 id="calm">Before they arrive (2 minutes)</h2>
+<ol>
+<li>Open <a class="go" href="http://localhost:8000" target="_blank">localhost:8000</a>. Top bar: press <b>Reset demo</b> and confirm. You are now at the starting point.</li>
+<li>Check "You are" says <b>Control-room coordinator</b>.</li>
+<li>Open a second tab with <a class="go" href="http://localhost:3000" target="_blank">Grafana :3000</a> and a third with this guide.</li>
+<li>Put your phone next to you with <code>http://&lt;laptop-ip&gt;:8000/field</code> if you want to show the crew phone view (optional; it also opens on the laptop at <a class="go" href="http://localhost:8000/field" target="_blank">/field</a>).</li>
+<li>Breathe. You don't need to show everything. Follow the demo path; jump to the rubric map only when they ask.</li>
+</ol>
+
+<h2 id="pitch">The 60-second pitch</h2>
+<div class="say">"Dhaka loses a big share of its water before it is billed. Tonight the control room has one night crew, eight districts, and signals that disagree: night flow rising here, a billing batch there, a flood of duplicate complaints somewhere else, and a pressure sensor that went quiet. Send the crew to the wrong place and people stay without water longer.<br><br>
+AquaSentinel reads all of those signals, compares every district with its own last 28 days, and has four specialists judge it: night flow and meters, pressure and pipes, citizen complaints in Bangla, English and Banglish, and impact with a LightGBM model. A referee with readable rules combines them, says how sure it is, and refuses to be confident on stale data. The coordinator gets a ranked list with the cost of waiting in taka, approves one crew, the crew reports back, and the model learns from that. Nothing is sent, billed or shut off automatically."</div>
+
+<h2 id="demo">The demo path (about 8 minutes)</h2>
+<p class="mut">Each step: what to click, what to say. Connect each step back to the previous one, the way you teach.</p>
+<ol class="steps">
+<li><b>Headline</b> <a class="go" href="http://localhost:8000/#tab=command" target="_blank">Tonight</a>
+<br>Point at the big sentence: "Leaks are costing Tk 4,800 a day. Start with Mohammadpur Beribadh." Then the five numbers below it.
+<div class="say">"Cost of waiting is the extra water above this district's own normal, times WASA's production cost of Tk 25 per kilolitre. People is that water divided by 150 litres per person per day."</div>
+Turn on <b>Explain</b> (top bar) for 10 seconds: every part gets a tag saying which brief requirement it answers. Turn it off.</li>
+
+<li><b>One district, end to end</b> <a class="go" href="http://localhost:8000/#dma=DMA-GUL-014&tab=command" target="_blank">Open DMA-GUL-014</a>
+<br>Click rank 1 in the queue. Read the story box: "Probably a hidden leak. Very sure." Then the facts: night flow +17% on its usual nights, unbilled water up, 2 people complained (1 repeat ignored), clinic 163 m away, WO-8831 open 13 days.
+<div class="say">"This is the brief's own example district. Same structure: pattern, evidence, impact, next step, caveat. And the next step is the safe one: send a listening crew before anyone digs. The system proposes; a person approves."</div>
+Open <b>Show the evidence</b>: decision brief, factor weights (they add up to the score), alternatives considered, where the specialists disagree, charts, and the Bangla alert.</li>
+
+<li><b>The four specialists and the referee</b> (same screen, evidence section)
+<br>Point at the four role tiles and the factor bars on each queue card.
+<div class="say">"Temporal: night flow against a 28-day baseline, CUSUM and a regression. Hydraulic: pressure against demand, work-order age. Reports: dedup, landmark to district, Bangla and Banglish symptoms. Impact: LightGBM loss probability, critical sites, SLA. The referee is fusion-policy-1.4: rules you can read, and it handles conflict. Complaints spiking while meters are flat means verify first and lower confidence."</div></li>
+
+<li><b>Map</b> (right panel on Tonight, press the expand button)
+<br>Real OpenStreetMap tiles, cached by our server. Colour is priority; H, C, S are hospitals, clinics, schools; dots are complaints; crews and suggested routes are drawn.</li>
+
+<li><b>Three people, three screens</b> (switch "You are" in the top right)
+<br><b>Coordinator</b>: "Needs your decision" cards. Press <b>Send crew</b> on Mohammadpur.
+<br><b>Crew lead · Night Acoustic Crew 1</b>: My jobs. Accept → Start on site → Report: "Found a leak and fixed it".
+<br><b>Coordinator</b> again: "work finished" card → <b>Close case</b>. The district moves to "Done" and leaves the queue until new readings arrive.
+<div class="say">"Every role sees only its own work, and the server enforces it: a crew lead can't send crews or touch another crew's job. Every step is in the audit trail with who, when and what."</div>
+Show <a class="go" href="http://localhost:8000/#tab=cases" target="_blank">Cases</a>: owner, sent to, next step, status, history, <b>Export audit CSV</b>.</li>
+
+<li><b>NRW analyst</b> (switch "You are" to NRW analyst)
+<br>Desk review: unclear signals land here (billing errors, complaints with normal meters). They choose "Not a leak" (with a reason, which documents the false positive) or "Needs a crew" (goes to the coordinator). If the desk is empty, replay Scenario A first (System tab) and come back.</li>
+
+<li><b>The system around the prediction</b> <a class="go" href="http://localhost:8000/#tab=models" target="_blank">Model tab</a> (as analyst)
+<br>Prediction log with the inputs the model saw; unfamiliar-input flags; Train challenger; the promotion gate with 4 rules; Promote needs a person; one-click rollback.
+<div class="say">"The crew's result from step 5 is now a field label. The new model is tested against the live one on the same data. If it would send more wasted trips, the gate blocks it."</div></li>
+
+<li><b>Proof it beats today</b> <a class="go" href="http://localhost:8000/#tab=evidence" target="_blank">Evidence</a>
+<br>"600 fresh simulated districts, one day at a time. Leaks found 96.8% vs 66.8% for the night-flow threshold rule; small leaks 90.1% vs 19.8%; wasted trips 3.3% vs 7.3%; net value +20%. Honest caveat: it is our simulator, built to the data pack's signatures." Below it: IWA water balance per district, with CSV export.</li>
+
+<li><b>It is live</b> (top bar: <b>Go live</b>)
+<br>Real data-pack rows arrive one at a time through the same ingest. Watch the Live activity panel: Dhanmondi complaints arrive, repeats counted once, Dhanmondi climbs; meter readings come in normal, it drops back; Jatrabari billing batch is read as a billing error; two pressure sensors go quiet and ranks freeze. About 35 seconds. Then <b>Reset demo</b>.</li>
+
+<li><b>It does not break</b> <a class="go" href="http://localhost:8000/#tab=system" target="_blank">System</a>
+<br>Tick <b>Loss model down</b>: fallback ranker, everything marked for human review, badge turns DEGRADED. Untick. Optionally take one role down: the others are fused and the gap shows on every item. Then show <a class="go" href="http://localhost:3000" target="_blank">Grafana</a> and <a class="go" href="http://localhost:8000/ready" target="_blank">/ready</a>.</li>
+</ol>
+
+<h2 id="bc">Scenario B and C: the judge picks one</h2>
+<p>Always start from <b>Reset demo</b>. Then <a class="go" href="http://localhost:8000/#tab=system" target="_blank">System</a> → <b>Replay B</b> or <b>Replay C</b>. The result box lists every rank change. Go back to Tonight and click the district. If they ask for B and C together on the same baseline: Reset, Replay B, Replay C (either order works; it is tested).</p>
+<div class="grid">
+<div class="card"><b>B · Report flood, flat meters</b>
+Ingest: <code>citizen_reports_burst.csv</code> + flat <code>dma_metrics_overlay.csv</code>.<br>
+Look at <b>Dhanmondi Rd 27 West (DHN-003)</b> and the <a class="go" href="http://localhost:8000/#tab=reports" target="_blank">Reports</a> tab.<br>
+Expected and shown: 10 messages collapse to a few real people (explicit duplicate_of plus text/time similarity); suspicion is report-driven; action is verify first, call the people and check pressure on site, no digging; confidence capped; review required; goes to the analyst desk.
+<div class="say">"Ten complaints, four people, flat meters. A viral post is not the truth."</div></div>
+<div class="card"><b>C · Stale and offline pressure</b>
+Ingest: <code>pressure_feed_status.json</code>, applied per sensor with <code>last_live_at</code>.<br>
+Look at <b>GUL-014</b> (stale), <b>MDP-007</b> (offline), <b>DHN-003</b> (stays live).<br>
+Expected and shown: degraded mode for those two districts only; the rank is frozen at the last good score with its timestamp; confidence drops (GUL-014 from about 0.83 to 0.37); next step becomes "check the sensor"; the badge says DEGRADED; last readings keep their original observation times.
+<div class="say">"The score stays put because we can't see new data. The confidence drops because we know we can't see."</div></div>
+</div>
+<p class="mut">Also ready: A (billing spike → "billing artifact, not a leak", desk review), D (heat demand plus a real leak → two-cause story on MDP-007), E (work order closed → owner kept, closure in audit, rank refreshes).</p>
+
+<h2 id="rubric">Rubric map: if they ask about X, show Y</h2>
+<table>
+<tr><th>Rubric (weight)</th><th>What they check</th><th>Show this</th><th>Say this</th></tr>
+<tr><td><b>Intelligence and fusion (25)</b></td><td>≥3 roles that all move the rank; fusion handles conflict; confidence or review_required</td><td>Detail → evidence: 4 role tiles, factor weights, conflicts, alternatives. Queue factor bars. System → take one role down.</td><td>"Four roles plus a LightGBM model, one readable policy. Each role changes the score; you can see its share. Conflict lowers confidence and sets review_required."</td></tr>
+<tr><td><b>Operator app and cases (20)</b></td><td>Ranked queue with factors; evidence; assign → act → resolve/escalate with audit</td><td>Tonight (queue + detail + map). Role switch flow. Cases tab + Export audit CSV.</td><td>"Owner, sent to, next step and status on every case. Every step audited."</td></tr>
+<tr><td><b>Ingest and scenarios (15)</b></td><td>≥2 source types; schema validation; invalid rows rejected and logged; B and C replay; extended history labelled</td><td><a class="go" href="http://localhost:8000/#tab=ingest" target="_blank">Data tab</a> (as analyst): ingest runs, rejected rows with reasons. System → Invalid-ingest test. Replay B/C.</td><td>"Eight entity types, all checked against the data pack schemas. invalid_ingest.csv: 6 rows rejected with reasons. 280 generated history rows, labelled as generated; originals untouched."</td></tr>
+<tr><td><b>Resilience and safe behaviour (15)</b></td><td>Per-district degraded mode; fallback ranker; human review, no auto-dispatch; safe wording</td><td>Scenario C. System → Loss model down / Database down / role down. The "Nothing is sent until the coordinator approves it" line.</td><td>"Degraded is per district, not global. The optimizer only proposes. We say suspected loss and needs verification, never theft."</td></tr>
+<tr><td><b>Deploy, observability, load test (15)</b></td><td>One-command launch; health; logs/metrics; latency and errors</td><td><code>docker compose up --build -d</code>. <a class="go" href="http://localhost:8000/ready" target="_blank">/ready</a> <a class="go" href="http://localhost:8000/metrics" target="_blank">/metrics</a> <a class="go" href="http://localhost:9090" target="_blank">Prometheus</a> <a class="go" href="http://localhost:3000" target="_blank">Grafana</a> <a class="go" href="http://localhost:8000/docs" target="_blank">API docs</a>. <code>docs/LOADTEST.md</code>.</td><td>"/api/queue: 1,938 requests a second at 10 concurrent users, p95 3.8 ms, zero errors. Full recompute p50 88 ms."</td></tr>
+<tr><td><b>Documentation and understanding (10)</b></td><td>Operational challenges, architecture, data flow, assumptions, limits, setup</td><td><code>README.md</code>, <code>docs/ARCHITECTURE.md</code>, <code>docs/DATA_NOTE.md</code>, <code>docs/RESPONSIBLE_DESIGN.md</code>, <code>docs/VALIDATION.md</code>, <code>docs/BENCHMARK.md</code>, <code>docs/WALKTHROUGH.md</code></td><td>"Every assumption and limit is written down, including what our benchmark can't prove."</td></tr>
+</table>
+
+<h2 id="check">The brief's own checklist, ticked</h2>
+<table class="check">
+<tr><th></th><th>Brief item</th><th>Where</th></tr>
+<tr><td>✓</td><td>≥2 ingest source types</td><td>Data tab: dma_metrics, citizen_reports, work_orders, pressure_events, crews, critical_sites, gazetteer, dma_master (8). API, CLI and folder watcher.</td></tr>
+<tr><td>✓</td><td>≥3 intelligence roles named and demonstrated</td><td>Temporal, Hydraulic, Reports NLP, Impact (+ LightGBM). Pills at the top of Tonight; tiles in each detail.</td></tr>
+<tr><td>✓</td><td>Fusion on conflicting signals</td><td>Scenario B (reports up, meters flat → verify first); Scenario D (two causes); conflicts list in detail.</td></tr>
+<tr><td>✓</td><td>Ranked queue with visible factors</td><td>Queue cards with factor bars; detail → factor weights.</td></tr>
+<tr><td>✓</td><td>≥2 risk pattern types with evidence</td><td>Possible leak, billing artifact, demand surge, report-driven, stale feed, unusual reading. Chips on each card.</td></tr>
+<tr><td>✓</td><td>Case: owner, status, a transition</td><td>Cases tab; role-switch flow; MDP-007 shows "sent to Mirpur zone engineer, waiting to accept".</td></tr>
+<tr><td>✓</td><td>Stale data handled safely (C)</td><td>System → Replay C.</td></tr>
+<tr><td>✓</td><td>Report flood without over-certainty (B)</td><td>System → Replay B.</td></tr>
+<tr><td>✓</td><td>Deploy on a clean machine</td><td><code>docker compose up --build -d</code>; README has prerequisites and health check.</td></tr>
+<tr><td>✓</td><td>Architecture diagram and load-test results</td><td><code>docs/ARCHITECTURE.md</code>, <code>docs/LOADTEST.md</code>.</td></tr>
+<tr><td>✓</td><td>Operator-facing app, not a notebook</td><td>This whole website, plus the crew phone view <code>/field</code>.</td></tr>
+<tr><td>✓</td><td>Safe language, no theft claims</td><td>"Suspected loss", "needs verification", "unusual pattern" throughout.</td></tr>
+<tr><td>✓</td><td>Resilience and load evidence live</td><td>System tab fault switches; Grafana; LOADTEST.md.</td></tr>
+<tr><td>✓</td><td>Recommended: map, BN/EN NLP, Bangla alert</td><td>Map panel; Reports tab; Bangla alert in every detail and in /field.</td></tr>
+<tr><td>✓</td><td>Recommended: model/policy version in API, audit export, ingest tests</td><td>fusion-policy-1.4 and model version on every item and in /api/queue; Export audit CSV; 39 automated tests.</td></tr>
+<tr><td>✓</td><td>Optional: crew scheduling</td><td>Crews tab: MILP optimizer with crew type, shift and job limits.</td></tr>
+</table>
+
+<h3>The "must not" list, and how we comply</h3>
+<table>
+<tr><th>The brief says must not</th><th>What we do</th></tr>
+<tr><td>Prove illegal use</td><td>No theft or fraud verdicts anywhere. Billing problems are called "billing or meter error".</td></tr>
+<tr><td>Change billing or service automatically</td><td>No write path to billing or customers exists in the code.</td></tr>
+<tr><td>Control physical valves</td><td>No SCADA write. Read-only intake.</td></tr>
+<tr><td>Show high confidence on stale or missing data</td><td>Confidence is capped on stale or offline feeds and the rank is frozen with a timestamp (Scenario C). Model down → fallback ranker + review flag.</td></tr>
+<tr><td>Use ground_truth_tag in ranking</td><td>Only used for offline validation. Never read by the ranking.</td></tr>
+</table>
+
+<h2 id="privacy">Privacy: how we protect people</h2>
+<p class="lead">Short version for the judge: <b>we don't collect who someone is, we strip contact details before anything is stored, nothing leaves the building, and every person sees only what their job needs.</b></p>
+<div class="grid">
+<div class="card"><b>1 · We don't collect identity</b>A complaint is stored as an ID, time, channel, text and place. There is no name, phone, account or meter-owner field. All demo data is synthetic, as the brief requires; real customer PII is out of scope.</div>
+<div class="card"><b>2 · Contact details removed at the door</b>If a citizen writes a phone number or email inside a complaint, it is replaced with [PHONE] or [EMAIL] <i>before</i> the text is stored. It works for Bangladeshi numbers written in Latin or Bangla digits. Code: <code>app/util.py</code> redact(), used in <code>app/ingest.py</code>. A test checks it.</div>
+<div class="card"><b>3 · Logs are redacted too</b>Every log line (JSON logs, fusion, case and ingest events) goes through the same redaction, as the brief's hygiene rule asks. Code: <code>app/logging_setup.py</code>.</div>
+<div class="card"><b>4 · Nothing leaves the building</b>No cloud AI or LLM API. The explanations are templates filled from stored readings, so nothing is invented and nothing is sent out. Fonts are bundled. Map tiles are fetched by our server and cached, so operators' browsers never talk to a third party. No analytics or trackers.</div>
+<div class="card"><b>5 · Need-to-know access</b>Coordinator, analyst and crew lead each see only their own work. The server enforces it (403 with a plain reason), not just the UI. A crew lead can only update their own crew's jobs. Code: <code>app/permissions.py</code>.</div>
+<div class="card"><b>6 · Every action is accountable</b>Each case step records who, which role, when, and what changed. Exportable as CSV for an auditor.</div>
+<div class="card"><b>7 · No punishment by machine</b>The system never names a household, never accuses theft, never changes a bill or a valve. It ranks districts, not people.</div>
+<div class="card"><b>8 · Security hygiene</b>All input checked against schemas; uploads capped at 5 MB; complaint text is HTML-escaped on screen; no hard-coded secrets (admin token and Grafana password come from the environment); the container runs as a non-root user.</div>
+</div>
+<div class="box"><b>Say the gaps honestly before they ask</b> (this impresses more than pretending):
+<ul>
+<li>The "You are" switch is for the demo. In production we'd use WASA's single sign-on, so the role comes from a login, not a menu.</li>
+<li>The database is SQLite on the server's disk. In production: encryption at rest, TLS on every link, and a retention rule (for example, complaint text deleted after 90 days, keeping only counts).</li>
+<li>Complaint pins on the map use the GPS a citizen shared. In production we'd snap them to the nearest landmark or a 100 m grid, so no exact doorstep is shown.</li>
+</ul></div>
+<p><b>Where to point:</b> show a complaint in <a class="go" href="http://localhost:8000/#tab=reports" target="_blank">Reports</a> (no identity column), switch to Crew lead and show they can't see other jobs or send crews, open <code>docs/RESPONSIBLE_DESIGN.md</code> → "Privacy and security hygiene".</p>
+
+<h2 id="qa">Questions judges are likely to ask</h2>
+<details><summary>How do you calculate cost of waiting, lost so far, and daily water for?</summary>Extra water per day = midpoint of two estimates against the district's own 28-day normal: night-flow rise × 24 h × 0.7, and the rise in unbilled water (skipped on billing-error days). × Tk 25/kL production cost = cost of waiting. Lost so far = nights in a row with night flow more than 5% above normal, each night's excess × 20 h, × Tk 25. Daily water for = extra kL × 1000 ÷ 150 L. Code: <code>app/economics.py</code>, <code>app/roles/impact.py</code>.</details>
+<details><summary>Is the model actually doing anything, or is it decoration?</summary>LightGBM gives the loss probability inside the Impact role, which is one of the ranking factors. Switch it off in System: the ranking changes to the fallback ranker and every item is flagged for review. The benchmark shows the model plus two-night rule beats the threshold rule (96.8% vs 66.8% leaks found).</details>
+<details><summary>Why rules for fusion and not one big model?</summary>A coordinator has to trust and audit why a crew went somewhere. Every weight is readable and versioned (fusion-policy-1.4). The learned part sits inside the roles; the referee stays explainable. The brief says a single global anomaly score is not enough.</details>
+<details><summary>How do you know two complaints are the same?</summary>Explicit duplicate_of where present; otherwise text similarity plus time window plus same district. Echoes across channels are counted once. Shown in Reports ("No, repeat of …").</details>
+<details><summary>What if the language label is wrong?</summary>We re-detect: Bangla script, Banglish tokens (pani, kom, matro). The Reports tab shows "tagged English, fixed".</details>
+<details><summary>Vague place like "Mirpur"?</summary>Flagged for a person in Reports → "Needs a person", not guessed. Landmarks go through the gazetteer plus aliases.</details>
+<details><summary>How would real data get in?</summary>SCADA or smart meters push readings to <code>POST /api/ingest/dma_metrics</code>; the billing export is dropped as a file into <code>var/inbox/</code> (file watcher); the call centre, app and social sources post to <code>/api/ingest/citizen_reports</code>; the work-order system sends <code>/api/ingest-json/work_order_update</code>; sensor heartbeats go to <code>/api/ingest-json/pressure_feed_status</code>. There is also a CLI: <code>python -m app.cli ingest file.csv</code>. Every row is schema-checked.</details>
+<details><summary>Starter data had only a few days. How is there a 28-day baseline?</summary>We generated 280 history rows (seed 2026) to the data pack's signatures, marked as generated; original rows unchanged. Documented in <code>docs/DATA_NOTE.md</code>.</details>
+<details><summary>What happens when the database goes down?</summary>System → Database down: the UI serves the last good ranking read-only with a clear banner; writes return 503. Untick to recover.</details>
+<details><summary>Can it auto-dispatch?</summary>No. The MILP optimizer proposes; the coordinator approves every trip. Low confidence requires a person to tick "reviewed" before assigning.</details>
+<details><summary>What are the limitations?</summary>Benchmark is on our own simulator; a utility would rerun it on labelled history. The IWA leakage index is indicative (small networks, low pressure). Demo roles have no login. All written in RESPONSIBLE_DESIGN and VALIDATION.</details>
+<details><summary>Why CPU-only and how fast?</summary>LightGBM and rules run in milliseconds. Full recompute (all roles + fusion + optimizer) p50 88 ms. Queue API 1,938 rps at c=10, p95 3.8 ms, 0 errors.</details>
+<details><summary>How does the analyst document false positives?</summary>Desk → "Not a leak" with a reason (billing or meter error, nothing wrong, hot-weather demand or sensor fault). Stored on the case, in the audit, and used as a training label.</details>
+
+<h2 id="numbers">Numbers to remember</h2>
+<div class="grid">
+<div class="card"><span class="big">4 + 1</span><br>roles + one readable fusion policy</div>
+<div class="card"><span class="big">96.8% vs 66.8%</span><br>leaks found, ours vs the threshold rule</div>
+<div class="card"><span class="big">3.3% vs 7.3%</span><br>wasted crew trips</div>
+<div class="card"><span class="big">0.83 → 0.37</span><br>confidence on GUL-014 when its sensor goes stale</div>
+<div class="card"><span class="big">10 → 4</span><br>complaints to real people in Scenario B</div>
+<div class="card"><span class="big">1,938 rps</span><br>queue API, p95 3.8 ms, 0 errors</div>
+<div class="card"><span class="big">Tk 25/kL</span><br>WASA production cost used for every taka figure</div>
+<div class="card"><span class="big">39</span><br>automated tests, all passing</div>
+</div>
+
+<h2 id="rescue">If something breaks during the demo</h2>
+<table>
+<tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>Screen looks odd or stuck after many clicks</td><td>Top bar → <b>Reset demo</b>, then reload the page.</td></tr>
+<tr><td>A button says "Blocked" or "Only the coordinator…"</td><td>That's the permission system working. Switch "You are" to the right role and say so.</td></tr>
+<tr><td>Live activity stuck on "reconnecting"</td><td>Reload the page. The stream resumes on its own.</td></tr>
+<tr><td>Site won't load</td><td>Terminal: <code>docker compose up -d</code>, wait 10 seconds, reload. Check <a class="go" href="http://localhost:8000/ready" target="_blank">/ready</a>.</td></tr>
+<tr><td>Map is grey</td><td>No internet for new tiles. The cached area still shows; say "tiles are cached on our server, so it works offline for the areas we use".</td></tr>
+<tr><td>You forget where something is</td><td>Turn on <b>Explain</b>. Every part of the screen labels itself.</td></tr>
+</table>
+
+<p class="mut" style="margin-top:40px">Demo videos with narration: <code>docs/AquaSentinel_demo_english.mp4</code> and <code>docs/AquaSentinel_demo_bangla.mp4</code>. Full script: <code>docs/WALKTHROUGH.md</code>.</p>
+</main>
+</body>
+</html>

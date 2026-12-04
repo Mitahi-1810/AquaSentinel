@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import db, explain, fusion, optimizer
+from . import db, economics, explain, fusion, optimizer
 from .config import APP_VERSION, POLICY_VERSION, VAR_DIR
 from .db import Faults
 from .logging_setup import log_event, log_warn
@@ -71,6 +71,11 @@ def compute(force=False):
             if i is not None and model_version:
                 i["model_version"] = model_version
             it = fusion.fuse_one(dma, t, h, r, i, frozen_prev=last_good.get(dma_id))
+            try:
+                it["economics"] = economics.for_dma(dma, t, i, snap)
+            except Exception as exc:  # the economics view must never take the ranking down
+                it["economics"] = None
+                log_warn("pipeline", "economics unavailable", dma_id=dma_id, error=str(exc))
             it["_roles"] = {"temporal": t, "hydraulic": h, "reports": r, "impact": i}
             items.append(it)
         items.sort(key=lambda x: (-x["priority_score"], -x["confidence"]))
@@ -90,6 +95,7 @@ def compute(force=False):
             "global_ingest_status": snap.global_ingest_status, "faults": Faults.as_dict(), "role_status": role_status,
             "mode": "degraded" if (degraded or not model_ok or any(v != "ok" for v in role_status.values())) else "normal",
             "degraded_dmas": degraded, "items": items, "dispatch_plan": plan,
+            "city": economics.city_summary(items),
             "reports_review": [{"report_id": a["report_id"], "text": a["text"], "reason": a["location"]["notes"],
                                 "candidates": a["location"].get("candidates")} for a in snap.extras.get("reports_review", [])],
             "reports_annotated": snap.extras.get("reports_annotated", []),

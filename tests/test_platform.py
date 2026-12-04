@@ -257,3 +257,31 @@ def test_parallel_dma_reads_keep_distinct_evidence(client):
         responses = list(pool.map(lambda dma: client.get(f"/api/dma/{dma}").json(), dmas * 2))
     assert [r["item"]["dma_id"] for r in responses] == dmas * 2
     assert [r["dma"]["dma_id"] for r in responses] == dmas * 2
+
+
+def test_economics_water_balance_and_cost_of_waiting(client):
+    q = client.get("/api/queue").json()
+    city = q["city"]
+    assert city["active_events"] >= 2 and city["cost_of_waiting_tk_day"] > 0
+    gul = item(client, "DMA-GUL-014")["economics"]
+    b = gul["balance"]
+    assert abs(b["system_input_kl"] - b["billed_metered_kl"] - b["nrw_kl"]) < 0.2
+    assert gul["event"]["excess_kl_day"] > 0 and gul["event"]["cost_of_waiting_tk_day"] == round(gul["event"]["excess_kl_day"] * 25)
+    assert gul["iwa"]["indicative"] and gul["iwa"]["band"] in "ABCD"
+    quiet = item(client, "DMA-UTT-011")["economics"]["event"]
+    assert quiet["excess_kl_day"] == 0 and quiet["cost_of_waiting_tk_day"] == 0
+
+
+def test_economics_ignore_billing_distorted_day(client):
+    client.post("/api/scenarios/A/replay")
+    jtr = item(client, "DMA-JTR-002")["economics"]
+    assert "baseline" in jtr["balance"]["basis"] and jtr["balance"]["nrw_kl"] >= 0
+    assert jtr["event"]["cost_of_waiting_tk_day"] == 0
+
+
+def test_benchmark_beats_industry_threshold():
+    from app.benchmark import run_benchmark
+    r = run_benchmark(n=200, seed=7)["results"]
+    ours, rule = r["aquasentinel_confirmed"], r["mnf_threshold"]
+    assert ours["recall"] > rule["recall"] and ours["false_alarm_rate"] <= rule["false_alarm_rate"] + 0.02
+    assert ours["net_economic_score_tk"] > max(v["net_economic_score_tk"] for k, v in r.items() if k.startswith("mnf"))

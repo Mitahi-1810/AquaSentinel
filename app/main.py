@@ -15,7 +15,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from . import cases, db, ingest, pipeline, scenarios
-from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, POLICY_VERSION, WATCH_INBOX
+from .config import ADMIN_TOKEN, APP_VERSION, DATA_PACK, INBOX_DIR, MODEL_DIR, POLICY_VERSION, WATCH_INBOX
 from .db import DBUnavailable, Faults
 from .logging_setup import log_event, log_warn, setup_logging
 from .metrics_prom import HTTP_LAT, HTTP_REQS, SNAPSHOT_SERVED
@@ -145,6 +145,15 @@ def metrics():
 
 
 # ---------------------------------------------------------------- queue / dma
+@app.get("/api/benchmark")
+def benchmark():
+    """Detector benchmark against the methods utilities run today. Regenerate with python -m app.benchmark."""
+    path = MODEL_DIR / "benchmark.json"
+    if not path.exists():
+        raise HTTPException(404, "benchmark not generated; run python -m app.benchmark")
+    return json.loads(path.read_text())
+
+
 @app.get("/api/system")
 def system():
     res = pipeline.compute()
